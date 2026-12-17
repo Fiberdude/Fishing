@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fishing conditions</title>
+<meta name="description" content="Live tides, wind, pressure, moon and forecast from Galveston Bay to Freeport.">
+<meta name="theme-color" content="#0d5c6b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fishing">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#0b2228;--mut:#4f6973;--line:#d9e3e6;--sea:#0d5c6b;--seaA:rgba(13,92,107,.15);--band:#0d5c6b;--buoy:#e4521f;--good:#2b8fa1;--night:rgba(11,34,40,.055);--hi:#fff;--hiM:rgba(255,255,255,.74);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#07171c;--ink:#e3eef0;--mut:#93abb2;--line:#1c3740;--sea:#52b8c9;--seaA:rgba(82,184,201,.17);--band:#0b3b46;--buoy:#ff6b3d;--good:#3aa3b5;--night:rgba(0,0,0,.3);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#07171c;--ink:#e3eef0;--mut:#93abb2;--line:#1c3740;--sea:#52b8c9;--seaA:rgba(82,184,201,.17);--band:#0b3b46;--buoy:#ff6b3d;--good:#3aa3b5;--night:rgba(0,0,0,.3);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,.big{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--buoy);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:var(--band);color:var(--hi);padding-top:max(14px,env(safe-area-inset-top));padding-bottom:18px}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(32px,6vw,46px);letter-spacing:.2px}
+.top p{margin:4px 0 0;color:var(--hiM);font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl select,.btn,.seg button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:var(--hi);padding:0 12px;font-size:16px;cursor:pointer}
+.ctrl select{max-width:min(78vw,330px);padding-right:30px;appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;background-size:5px 5px;background-repeat:no-repeat;font-weight:600}
+.ctrl select option{color:#0b2228;background:#fff}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.seg button[aria-pressed=true]{background:var(--hi);color:var(--band);font-weight:600}
+.status{margin-top:10px;font-size:14px;color:var(--hiM);min-height:21px}
+.status b{color:var(--hi);font-weight:600}
+.now{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;margin-top:16px}
+@media(min-width:820px){.now{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.rd .lab{font-size:13px;color:var(--hiM);font-weight:500}
+.rd .big{font-size:clamp(34px,7.4vw,46px);margin-top:2px;white-space:nowrap}
+.rd .big small{font-size:.5em;font-weight:500;margin-left:3px;color:var(--hiM)}
+.rd .ln{font-size:14px;line-height:1.35;margin-top:4px;color:var(--hi)}
+.rd .ln.m{color:var(--hiM)}
+.rd .tr{font-family:Barlow,sans-serif;font-size:15px;font-weight:600;margin-left:6px;color:#ffd2c2;vertical-align:middle}
+.rd svg.arr{fill:var(--hi);vertical-align:-2px;margin-right:4px}
+</style>
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Fishing conditions</h1>
+      <p>Galveston Bay to Freeport · live tides, wind and weather</p>
+    </div>
+    <div class="ctrl">
+      <label><span class="vh">Fishing spot</span><select id="spot"></select></label>
+      <button id="near" class="btn" type="button">Nearest</button>
+      <div class="seg" role="group" aria-label="Wind speed units"><button id="u-mph" type="button">mph</button><button id="u-kn" type="button">kn</button></div>
+      <button id="refresh" class="btn" type="button" aria-label="Refresh data">Refresh</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="now" id="now"></div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </div>
+</header>
+
+<style>
+.alerts{background:var(--buoy);color:#fff}
+.alerts details{padding:10px 0;border-top:1px solid rgba(255,255,255,.25)}
+.alerts details:first-child{border-top:0}
+.alerts summary{cursor:pointer;font-weight:600;font-size:16px}
+.alerts p{margin:8px 0 0;font-size:14px;white-space:pre-line;max-width:70ch}
+</style>
+<div class="alerts" id="alerts" hidden></div>
+
+<style>
+main{padding-top:20px;padding-bottom:28px}
+.cols{display:flex;flex-direction:column;gap:22px}
+.col{display:contents}
+@media(min-width:960px){.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}.col{display:flex;flex-direction:column;gap:26px}}
+.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}.o9{order:9}
+section h2{font-size:24px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+section h2 .src{font-family:Barlow,sans-serif;font-size:13px;font-weight:500;color:var(--mut)}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+.err{font-size:15px;color:var(--buoy);margin:10px 0 0}
+.chart{position:relative;margin-top:10px;touch-action:pan-y}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart .tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 8px;border-radius:8px;white-space:nowrap;z-index:2}
+svg .grid{stroke:var(--line);stroke-width:1}
+svg .day{stroke:var(--mut);stroke-width:1;stroke-dasharray:2 3;opacity:.6}
+svg .ax{fill:var(--mut);font-size:11px;font-family:Barlow,sans-serif}
+svg .dayl{fill:var(--ink);font-weight:600}
+svg .night{fill:var(--night)}
+svg .pred{fill:none;stroke:var(--sea);stroke-width:2.2}
+svg .pred-a{fill:var(--seaA)}
+svg .obs{fill:none;stroke:var(--ink);stroke-width:1.8}
+svg .gust{fill:none;stroke:var(--buoy);stroke-width:1.6;stroke-dasharray:4 3}
+svg .fcp{fill:none;stroke:var(--sea);stroke-width:2.2;stroke-dasharray:5 4}
+svg .nowl{stroke:var(--buoy);stroke-width:2}
+svg .nowd{fill:var(--buoy);stroke:var(--bg);stroke-width:2}svg .obsd{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+svg .hl{fill:var(--bg);stroke:var(--sea);stroke-width:2}
+svg .lbl{fill:var(--ink);font-size:12px;font-weight:600;font-family:Barlow,sans-serif}
+svg .lbl2{fill:var(--mut);font-size:11px;font-family:Barlow,sans-serif}
+svg .hov{stroke:var(--ink);stroke-width:1;opacity:.5}
+svg .warr{fill:var(--mut)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.key i{display:inline-block;width:18px;height:0;border-top:2.5px solid var(--sea);vertical-align:middle;margin-right:5px}
+.key i.o{border-color:var(--ink)}.key i.g{border-top:2px dashed var(--buoy)}.key i.f{border-top:2.5px dashed var(--sea)}
+.key i.n{height:10px;border:0;background:var(--night);outline:1px solid var(--line)}
+.key i.nw{width:0;height:12px;border-top:0;border-left:2.5px solid var(--buoy);margin-right:7px}
+</style>
+<main class="wrap">
+<div class="cols">
+ <div class="col">
+  <section class="o2" id="c-tide">
+    <h2>Tide <span class="src" id="tideSrc"></span></h2>
+    <div class="chart" id="tideBox"><svg id="tideSvg" role="img" aria-label="Tide chart: predicted and observed water level"></svg><div class="tip" hidden></div></div>
+    <div class="key"><span><i></i>Predicted</span><span><i class="o"></i>Observed</span><span><i class="n"></i>Night</span><span><i class="nw"></i>Now</span></div>
+    <p class="note" id="tideNote"></p>
+  </section>
+
+  <section class="o3" id="c-wind">
+    <h2>Wind <span class="src" id="windSrc"></span></h2>
+    <div class="chart" id="windBox"><svg id="windSvg" role="img" aria-label="Wind chart: observed and forecast speed and gusts"></svg><div class="tip" hidden></div></div>
+    <div class="key"><span><i class="o"></i>Observed</span><span><i></i>Forecast</span><span><i class="g"></i>Gusts</span><span><i class="nw"></i>Now</span><span>Arrows point downwind</span></div>
+  </section>
+
+  <section class="o6" id="c-pres">
+    <h2>Barometer <span class="src" id="presSrc"></span></h2>
+    <div class="chart" id="presBox"><svg id="presSvg" role="img" aria-label="Barometric pressure chart"></svg><div class="tip" hidden></div></div>
+    <div class="key"><span><i class="o"></i>Observed</span><span><i class="f"></i>Forecast</span></div>
+    <p class="note" id="presNote"></p>
+  </section>
+
+<style>
+.tt{display:grid;gap:0;margin-top:10px}
+.tt .row{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:baseline}
+.tt .d{font-weight:600}
+.tt .ev{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}
+.tt .ev span{white-space:nowrap}
+.tt .ev b{font-weight:600;display:inline-block;width:1.1em;color:var(--sea)}
+.tt .ev .lo b{color:var(--mut)}
+.tt .row.today .d{color:var(--buoy)}
+</style>
+  <section class="o8" id="c-table">
+    <h2>Tide table <span class="src">7 days · feet above MLLW</span></h2>
+    <div class="tt" id="tideTable"></div>
+  </section>
+ </div>
+
+ <div class="col">
+<style>
+.bday{padding:10px 0 12px;border-top:1px solid var(--line)}
+.bday:first-of-type{border-top:0}
+.bday h3{font-size:16px;margin:0 0 8px;font-weight:600}
+.bar{position:relative;height:18px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar span{position:absolute;top:0;bottom:0}
+.bar .nt{background:rgba(0,0,0,.16)}
+.bar .gd{background:var(--good)}
+.bar .bs{background:var(--buoy)}
+.bar .nw{width:2px;background:var(--ink);top:-2px;bottom:-2px}
+.ticks{position:relative;height:16px;font-size:11px;color:var(--mut)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.wins{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.wins li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:15px;line-height:1.35}
+.wins .tag{font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;color:#fff;background:var(--good);align-self:start;margin-top:1px}
+.wins .tag.bs{background:var(--buoy)}
+.wins .why{grid-column:2;font-size:13px;color:var(--mut)}
+.wins .none{grid-template-columns:1fr;color:var(--mut);font-size:14px}
+</style>
+  <section class="o5" id="c-bite">
+    <h2>Bite windows <span class="src">rule of thumb</span></h2>
+    <div id="bite"></div>
+    <p class="note">Solunar periods (moon overhead or underfoot ±1 h, moonrise or moonset ±30 min), plus moving tide and first or last light. Points come off for slack water, wind over 15 mph and a fast-rising barometer.</p>
+  </section>
+
+<style>
+.hours{display:flex;overflow-x:auto;gap:0;margin:10px -4px 0;padding-bottom:6px;scroll-snap-type:x proximity}
+.hours>div{flex:0 0 60px;text-align:center;padding:6px 2px;scroll-snap-align:start;border-left:1px solid var(--line);font-size:14px;line-height:1.3}
+.hours>div:first-child{border-left:0}
+.hours .h{font-size:12px;color:var(--mut);font-weight:600}
+.hours .t{font-weight:600;font-size:16px}
+.hours .p{font-size:12px;color:var(--good);min-height:16px}
+.hours .w{font-size:12px;color:var(--mut);white-space:nowrap}
+.hours .w svg{fill:var(--mut);vertical-align:-3px}
+.ic{width:30px;height:30px;display:block;margin:2px auto}
+.ic .s{fill:#f2a516}.ic .r{stroke:#f2a516;stroke-width:2;stroke-linecap:round}
+.ic .c{fill:#b9c7cc}.ic .c2{fill:#8fa2a9}.ic .m{fill:#c9d3e0}
+.ic .dr{stroke:#3a8fd9;stroke-width:2;stroke-linecap:round}.ic .bo{fill:#f2a516}.ic .fg{stroke:#9aabb1;stroke-width:2;stroke-linecap:round}.ic .sn{fill:#9fc5ea}
+.days{margin-top:10px}
+.days .row{display:grid;grid-template-columns:5.4em 34px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.days .d{font-weight:600}
+.days .ic{margin:0}
+.days .x{line-height:1.3}
+.days .x small{display:block;color:var(--mut);font-size:13px}
+.days .tmp{text-align:right;white-space:nowrap}
+.days .tmp b{font-weight:600}
+.days .tmp span{color:var(--mut)}
+</style>
+  <section class="o4" id="c-fc">
+    <h2>Forecast <span class="src" id="fcSrc"></span></h2>
+    <div class="hours" id="hours"></div>
+    <div class="days" id="days"></div>
+  </section>
+
+<style>
+.moon{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;margin-top:10px}
+.moon svg{width:96px;height:96px}
+.moon .big{font-size:28px}
+.moon p{margin:2px 0 0;color:var(--mut);font-size:15px}
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin-top:12px;font-size:15px}
+.mgrid div{border-top:1px solid var(--line);padding-top:6px}
+.mgrid span{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.mgrid b{font-weight:600}
+</style>
+  <section class="o7" id="c-moon">
+    <h2>Moon and sun <span class="src" id="moonSrc">today</span></h2>
+    <div id="moon"></div>
+  </section>
+
+<style>
+.mz h3{font-size:17px;margin:10px 0 4px}
+.mz .hd{color:var(--buoy);font-weight:600;font-size:15px;margin:4px 0}
+.mz dl{margin:6px 0 0}
+.mz dt{font-weight:600;font-size:14px;margin-top:8px;text-transform:capitalize}
+.mz dd{margin:0;font-size:15px}
+.mz details{margin-top:10px;font-size:14px;color:var(--mut)}
+.mz summary{cursor:pointer;color:var(--ink);font-weight:600}
+</style>
+  <section class="o9" id="c-marine">
+    <h2>NWS marine forecast <span class="src" id="mzSrc"></span></h2>
+    <div class="mz" id="marine"></div>
+  </section>
+ </div>
+</div>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding-top:14px;padding-bottom:max(24px,env(safe-area-inset-bottom));font-size:13px;color:var(--mut)}
+footer p{margin:0 0 6px;max-width:80ch}
+footer a{color:var(--sea)}
+</style>
+<footer class="wrap">
+  <p>Tides, water level, wind, pressure and water temperature: <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides &amp; Currents</a>. Forecast and Gulf waves: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (CC BY 4.0). Alerts and marine forecast: <a href="https://www.weather.gov/hgx/marine">National Weather Service Houston/Galveston</a>. Moon and sun times are computed on this device.</p>
+  <p>Predicted tides are astronomical only. Wind pushes water in and out of the bay, so trust the observed line when they differ. Not for navigation.</p>
+</footer>
+
+<script>
+{
+/* ---------- settings: edit spots here ---------- */
+const SPOTS = [
+  { id: 'morgans', name: "Upper Bay · Morgan's Point", pred: '8770613', obs: '8770613', lat: 29.66, lon: -94.95, zone: 'bay' },
+  { id: 'trinity', name: 'Trinity Bay · Umbrella Point', pred: '8770625', obs: '8770613', lat: 29.69, lon: -94.82, zone: 'bay' },
+  { id: 'eagle', name: 'Kemah · San Leon (Eagle Point)', pred: '8771013', obs: '8771013', lat: 29.49, lon: -94.88, zone: 'bay' },
+  { id: 'tcdike', name: 'Texas City Dike', pred: '8771262', obs: '8771013', lat: 29.36, lon: -94.84, zone: 'bay' },
+  { id: 'pier21', name: 'Galveston Channel · Pier 21', pred: '8771450', obs: '8771450', lat: 29.315, lon: -94.80, zone: 'bay' },
+  { id: 'jetty', name: 'Bolivar Roads · North Jetty', pred: '8771341', obs: '8771341', lat: 29.35, lon: -94.71, zone: 'gulf', wave: [29.32, -94.66] },
+  { id: 'beach', name: 'Galveston Beachfront (Gulf)', pred: '8771510', obs: '8771450', lat: 29.26, lon: -94.80, zone: 'gulf', wave: [29.24, -94.78] },
+  { id: 'westbay', name: 'West Bay · Causeway', pred: '8771486', obs: '8771486', lat: 29.22, lon: -94.97, zone: 'bay' },
+  { id: 'alligator', name: 'West Bay · Alligator Point', pred: '8771801', obs: '8771972', lat: 29.16, lon: -95.11, zone: 'bay', sub: true },
+  { id: 'sanluis', name: 'San Luis Pass', pred: '8771972', obs: '8771972', lat: 29.08, lon: -95.12, zone: 'gulf', wave: [29.04, -95.09] },
+  { id: 'freeport', name: 'Freeport · Surfside Jetties', pred: '8772471', obs: '8772471', lat: 28.92, lon: -95.28, zone: 'gulf', wave: [28.89, -95.26] }
+];
+const STN = { '8770613': "Morgan's Point", '8770625': 'Umbrella Point', '8771013': 'Eagle Point', '8771262': 'Texas City', '8771450': 'Pier 21', '8771341': 'North Jetty', '8771510': 'Pleasure Pier', '8771486': 'Galveston RR Bridge', '8771801': 'Alligator Point', '8771972': 'San Luis Pass', '8772471': 'Freeport Harbor' };
+const ZONE = { bay: ['Galveston Bay'], gulf: ['High Island to Freeport', 'Freeport'] };
+const TZ = 'America/Chicago';
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const H = 3600000, MIN = 60000, DAY = 86400000, KT = 1.150779, INHG = 0.02953;
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+};
+const prefs = Object.assign({ spot: 'eagle', unit: 'mph' }, store.get('fc_prefs') || {});
+const fmt = o => new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, o));
+const F = { time: fmt({ hour: 'numeric', minute: '2-digit' }), hour: fmt({ hour: 'numeric' }), wd: fmt({ weekday: 'short' }), day: fmt({ weekday: 'short', month: 'short', day: 'numeric' }), md: fmt({ month: 'short', day: 'numeric' }), key: new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }) };
+const ap = s => s.replace(' AM', ' am').replace(' PM', ' pm');
+const tm = t => ap(F.time.format(t));
+const tms = t => F.time.format(t).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p');
+const hr = t => F.hour.format(t).replace(' AM', 'a').replace(' PM', 'p');
+const dkey = t => F.key.format(t);
+const partsTZ = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+function tzOff(t) { const p = {}; partsTZ.formatToParts(t).forEach(x => p[x.type] = x.value); return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(t / 1000) * 1000; }
+function dayStart(t) { const w = new Date(t + tzOff(t)), m = Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate()); return m - tzOff(m - tzOff(t)); }
+const lhour = t => new Date(t + tzOff(t)).getUTCHours();
+function dayName(t) { const k = dkey(t), n = Date.now(); return k === dkey(n) ? 'Today' : k === dkey(n + DAY) ? 'Tomorrow' : F.wd.format(t); }
+const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const compass = d => isFinite(d) ? DIRS[Math.round((((d % 360) + 360) % 360) / 22.5) % 16] : '';
+const arrow = (d, s) => isFinite(d) ? `<svg class="arr" width="${s || 18}" height="${s || 18}" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0 -8.5L5.5 6.5L0 3.2L-5.5 6.5Z" transform="rotate(${((d + 180) % 360).toFixed(0)})"/></svg>` : '';
+const spd = mph => prefs.unit === 'kn' ? mph / KT : mph;
+const U = () => prefs.unit === 'kn' ? 'kn' : 'mph';
+const r0 = v => isFinite(v) ? Math.round(v) : '–';
+const f1 = v => isFinite(v) ? v.toFixed(1) : '–';
+const p2 = n => String(n).padStart(2, '0');
+const nd = t => { const d = new Date(t); return `${d.getUTCFullYear()}${p2(d.getUTCMonth() + 1)}${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+const pt = s => { const m = /(\d+)-(\d+)-(\d+) (\d+):(\d+)/.exec(s); return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]); };
+const num = v => (v === '' || v == null) ? NaN : +v;
+function at(a, t, k) {
+  k = k || 'v';
+  if (!a || a.length < 2 || t < a[0].t || t > a[a.length - 1].t) return NaN;
+  let lo = 0, hi = a.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m].t <= t) lo = m; else hi = m; }
+  const A = a[lo], B = a[hi], f = B.t === A.t ? 0 : (t - A.t) / (B.t - A.t);
+  return A[k] + (B[k] - A[k]) * f;
+}
+const last = a => a && a.length ? a[a.length - 1] : null;
+
+/* ---------- moon and sun (low-precision almanac formulas, about 2 min) ---------- */
+const RAD = Math.PI / 180, DEG = 180 / Math.PI;
+const n360 = x => ((x % 360) + 360) % 360;
+const dJ = t => t / DAY + 2440587.5 - 2451545.0;
+function sunEcl(d) { const g = (357.529 + 0.98560028 * d) * RAD; return { lon: n360(280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD, lat: 0, hp: 0.00244 }; }
+function moonEcl(d) {
+  const T = d / 36525, s = (a, b) => Math.sin((a + b * T) * RAD), c = (a, b) => Math.cos((a + b * T) * RAD);
+  const lon = 218.32 + 481267.881 * T + 6.29 * s(135.0, 477198.87) - 1.27 * s(259.3, -413335.36) + 0.66 * s(235.7, 890534.22) + 0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03);
+  const lat = 5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21);
+  const hp = 0.9508 + 0.0518 * c(135.0, 477198.87) + 0.0095 * c(259.3, -413335.36) + 0.0078 * c(235.7, 890534.22) + 0.0028 * c(269.9, 954397.74);
+  return { lon: n360(lon) * RAD, lat: lat * RAD, hp };
+}
+function bodyPos(b, t, la, lo) {
+  const d = dJ(t), e = b === 'moon' ? moonEcl(d) : sunEcl(d), ob = (23.439 - 0.0000004 * d) * RAD;
+  const ra = Math.atan2(Math.sin(e.lon) * Math.cos(ob) - Math.tan(e.lat) * Math.sin(ob), Math.cos(e.lon));
+  const dec = Math.asin(Math.sin(e.lat) * Math.cos(ob) + Math.cos(e.lat) * Math.sin(ob) * Math.sin(e.lon));
+  const h = (280.46061837 + 360.98564736629 * d + lo) * RAD - ra, ha = Math.atan2(Math.sin(h), Math.cos(h)), p = la * RAD;
+  return { alt: Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(ha)) * DEG, ha, hp: e.hp };
+}
+function skyEvents(b, t0, t1, la, lo) {
+  const step = 600000, out = [], h0 = p => b === 'moon' ? 0.7275 * p.hp - 0.5667 : -0.8333;
+  let tp = t0, pp = bodyPos(b, tp, la, lo);
+  for (let t = t0 + step; t <= t1 + step; t += step) {
+    const p = bodyPos(b, t, la, lo), a0 = pp.alt - h0(pp), a1 = p.alt - h0(p), s0 = Math.sin(pp.ha), s1 = Math.sin(p.ha);
+    if (a0 < 0 && a1 >= 0) out.push({ type: 'rise', t: tp + step * a0 / (a0 - a1) });
+    if (a0 >= 0 && a1 < 0) out.push({ type: 'set', t: tp + step * a0 / (a0 - a1) });
+    if (s0 < 0 && s1 >= 0 && Math.cos(p.ha) > 0) out.push({ type: 'over', t: tp + step * s0 / (s0 - s1) });
+    if (s0 > 0 && s1 <= 0 && Math.cos(p.ha) < 0) out.push({ type: 'under', t: tp + step * s0 / (s0 - s1) });
+    tp = t; pp = p;
+  }
+  return out.filter(e => e.t >= t0 && e.t < t1).sort((a, b) => a.t - b.t);
+}
+const moonEl = t => { const d = dJ(t); return n360((moonEcl(d).lon - sunEcl(d).lon) * DEG); };
+function nextPhase(t, target) {
+  let tp = t, ep = n360(moonEl(t) - target);
+  for (let k = 1; k < 24 * 32; k++) { const tt = t + k * H, e = n360(moonEl(tt) - target); if (ep > 300 && e < 60) { const a = ep - 360; return tp + H * (-a) / (e - a); } tp = tt; ep = e; }
+  return null;
+}
+function phaseName(el) {
+  const N = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  const b = [7.5, 82.5, 97.5, 172.5, 187.5, 262.5, 277.5, 352.5];
+  const i = b.findIndex(x => el < x);
+  return N[i < 0 ? 0 : i];
+}
+function nightBands(t0, t1, la, lo) {
+  const ev = skyEvents('sun', t0 - DAY, t1 + DAY, la, lo).filter(e => e.type === 'rise' || e.type === 'set'), out = [];
+  let start = null;
+  for (const e of ev) { if (e.type === 'set') start = e.t; else if (start != null) { out.push([start, e.t]); start = null; } }
+  if (start != null) out.push([start, t1 + DAY]);
+  return out.filter(b => b[1] > t0 && b[0] < t1);
+}
+
+/* ---------- data fetch ---------- */
+async function getJSON(url, ms) {
+  const c = new AbortController(), k = setTimeout(() => c.abort(), ms || 20000);
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(k); }
+}
+async function noaa(o) {
+  const q = new URLSearchParams(Object.assign({ units: 'english', time_zone: 'gmt', format: 'json', application: 'fishing_conditions_web' }, o));
+  const j = await getJSON('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?' + q);
+  if (j.error) throw new Error(j.error.message || 'NOAA error');
+  return j;
+}
+const omURL = s => 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+  latitude: s.lat, longitude: s.lon,
+  current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl',
+  hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl',
+  daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant',
+  wind_speed_unit: 'mph', temperature_unit: 'fahrenheit', precipitation_unit: 'inch', timezone: TZ, timeformat: 'unixtime', past_days: 1, forecast_days: 7
+});
+const seaURL = s => 'https://marine-api.open-meteo.com/v1/marine?' + new URLSearchParams({ latitude: s.wave[0], longitude: s.wave[1], hourly: 'wave_height,wave_period,wave_direction', length_unit: 'imperial', timezone: TZ, timeformat: 'unixtime', forecast_days: 3 });
+
+const P = {
+  pred: j => j.predictions.map(p => ({ t: pt(p.t), v: +p.v })),
+  hilo: j => j.predictions.map(p => ({ t: pt(p.t), v: +p.v, type: String(p.type || '').charAt(0) })),
+  wl: j => j.data.map(p => ({ t: pt(p.t), v: num(p.v) })).filter(p => isFinite(p.v)),
+  wind: j => j.data.map(p => ({ t: pt(p.t), v: num(p.s) * KT, g: num(p.g) * KT, d: num(p.d) })).filter(p => isFinite(p.v)),
+  pres: j => j.data.map(p => ({ t: pt(p.t), v: num(p.v) })).filter(p => isFinite(p.v) && p.v > 900),
+  wt: j => { const r = last(j.data); return r && isFinite(num(r.v)) ? { t: pt(r.t), v: num(r.v) } : null; },
+  om: j => {
+    const h = j.hourly, d = j.daily, c = j.current;
+    return {
+      h: h.time.map((t, i) => ({ t: t * 1000, temp: h.temperature_2m[i], pop: h.precipitation_probability[i], code: h.weather_code[i], v: h.wind_speed_10m[i], d: h.wind_direction_10m[i], g: h.wind_gusts_10m[i], p: h.pressure_msl[i] })),
+      d: d.time.map((t, i) => ({ t: t * 1000, code: d.weather_code[i], hi: d.temperature_2m_max[i], lo: d.temperature_2m_min[i], pop: d.precipitation_probability_max[i], v: d.wind_speed_10m_max[i], g: d.wind_gusts_10m_max[i], d: d.wind_direction_10m_dominant[i] })),
+      c: c ? { t: c.time * 1000, temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, v: c.wind_speed_10m, d: c.wind_direction_10m, g: c.wind_gusts_10m, p: c.pressure_msl } : null
+    };
+  },
+  sea: j => j.hourly.time.map((t, i) => ({ t: t * 1000, v: j.hourly.wave_height[i], per: j.hourly.wave_period[i], d: j.hourly.wave_direction[i] })).filter(r => r.v != null),
+  al: j => {
+    const seen = {};
+    return (j.features || []).map(f => f.properties || {}).filter(p => p.event && !seen[p.event + p.ends] && (seen[p.event + p.ends] = 1))
+      .map(p => ({ event: p.event, ends: p.ends || p.expires, headline: p.headline, desc: p.description, instr: p.instruction }));
+  }
+};
+
+async function cwf() {
+  const base = 'https://api.weather.gov/products/types/CWF/locations/HGX';
+  let j;
+  try { j = await getJSON(base + '/latest'); }
+  catch (e) { const l = await getJSON(base); const g = l['@graph'] && l['@graph'][0]; if (!g) throw e; j = await getJSON(g['@id'] || ('https://api.weather.gov/products/' + g.id)); }
+  if (!j.productText) throw new Error('No marine text');
+  return { text: j.productText, issued: Date.parse(j.issuanceTime) || null };
+}
+function parseCWF(text, keys) {
+  const segs = text.replace(/\r/g, '').split(/\n\$\$/);
+  let syn = null;
+  for (const s of segs) { const m = /\.Synopsis[^\n]*\n+([\s\S]+)/i.exec(s); if (m) { syn = m[1].replace(/\s+/g, ' ').trim(); break; } }
+  for (const key of keys) {
+    for (const s of segs) {
+      const lines = s.split('\n').map(l => l.trim());
+      const i = lines.findIndex(l => /^[A-Z]{2}Z\d{3}/.test(l));
+      if (i < 0) continue;
+      const name = (lines[i + 1] || '').replace(/-$/, '');
+      if (!name.toLowerCase().includes(key.toLowerCase()) || /synopsis/i.test(s)) continue;
+      const body = lines.slice(i + 2).join('\n').replace(/\n(?!\.)/g, ' ');
+      const head = [...body.matchAll(/^\.\.\.(.+?)\.\.\.\s*$/gm)].map(m => m[1].trim());
+      const per = [...body.matchAll(/^\.([A-Z][A-Z ]*?)\.\.\.(.+)$/gm)].map(m => ({ name: m[1].toLowerCase(), text: m[2].replace(/\s+/g, ' ').trim() }));
+      if (per.length) return { name: name.replace(/\s+/g, ' '), head, per, syn };
+    }
+  }
+  return syn ? { name: '', head: [], per: [], syn } : null;
+}
+
+// Subordinate stations publish highs and lows only: draw a cosine curve between them.
+function curveFromHilo(ev) {
+  const out = [], st = 30 * MIN;
+  for (let i = 0; i < ev.length - 1; i++) {
+    const a = ev[i], b = ev[i + 1];
+    out.push({ t: a.t, v: a.v });
+    for (let t = Math.floor(a.t / st) * st + st; t < b.t; t += st) out.push({ t, v: (a.v + b.v) / 2 + (a.v - b.v) / 2 * Math.cos(Math.PI * (t - a.t) / (b.t - a.t)) });
+  }
+  if (ev.length) out.push({ t: ev[ev.length - 1].t, v: ev[ev.length - 1].v });
+  return out;
+}
+
+let D = null, seq = 0, busy = false;
+const spot = () => SPOTS.find(s => s.id === prefs.spot) || SPOTS[2];
+
+async function load(quiet) {
+  const s = spot(), my = ++seq, now = Date.now(), b = nd(Math.floor((now - DAY) / H) * H);
+  const cached = store.get('fc_d_' + s.id);
+  if (!quiet || !D || D.id !== s.id) { D = cached || { id: s.id, at: 0, t: {} }; render(); }
+  busy = true; status();
+  const same = s.obs === s.pred;
+  const jobs = {
+    hilo: () => noaa({ product: 'predictions', station: s.pred, datum: 'MLLW', interval: 'hilo', begin_date: b, range: 216 }).then(P.hilo),
+    pred: s.sub ? null : () => noaa({ product: 'predictions', station: s.pred, datum: 'MLLW', interval: '30', begin_date: b, range: 192 }).then(P.pred),
+    opred: same ? null : () => noaa({ product: 'predictions', station: s.obs, datum: 'MLLW', interval: '30', begin_date: b, range: 26 }).then(P.pred),
+    wl: () => noaa({ product: 'water_level', station: s.obs, datum: 'MLLW', range: 24 }).then(P.wl),
+    wind: () => noaa({ product: 'wind', station: s.obs, range: 24 }).then(P.wind),
+    pres: () => noaa({ product: 'air_pressure', station: s.obs, range: 24 }).then(P.pres),
+    wt: () => noaa({ product: 'water_temperature', station: s.obs, date: 'latest' }).then(P.wt),
+    om: () => getJSON(omURL(s)).then(P.om),
+    sea: s.wave ? () => getJSON(seaURL(s)).then(P.sea) : null,
+    al: () => getJSON(`https://api.weather.gov/alerts/active?point=${s.lat},${s.lon}`).then(P.al),
+    mz: () => cwf().then(c => Object.assign(parseCWF(c.text, ZONE[s.zone]) || {}, { issued: c.issued }))
+  };
+  const keys = Object.keys(jobs).filter(k => jobs[k]);
+  const res = await Promise.allSettled(keys.map(k => jobs[k]()));
+  if (my !== seq) return;
+  const prev = cached || {}, N = { id: s.id, at: now, tried: now, t: {}, fail: {} };
+  keys.forEach((k, i) => {
+    if (res[i].status === 'fulfilled') { N[k] = res[i].value; N.t[k] = now; }
+    else { N.fail[k] = (res[i].reason && res[i].reason.message) || 'failed'; if (prev[k] != null) { N[k] = prev[k]; N.t[k] = (prev.t || {})[k] || prev.at; } }
+  });
+  if (s.sub) { N.pred = N.hilo ? curveFromHilo(N.hilo) : null; if (N.pred) N.t.pred = N.t.hilo; }
+  if (!res.some(r => r.status === 'fulfilled')) N.at = prev.at || 0;
+  D = N; busy = false;
+  if (Object.keys(N.t).length) store.set('fc_d_' + s.id, N);
+  render();
+}
+
+/* ---------- charts ---------- */
+const charts = {};
+function drawChart(id, cfg) {
+  const svg = $(id + 'Svg'), box = $(id + 'Box');
+  charts[id] = cfg;
+  const W = Math.max(280, box.clientWidth), Hh = cfg.h, L = 34, R = 8, T = cfg.top || 18, B = 22;
+  const X = t => L + (t - cfg.t0) / (cfg.t1 - cfg.t0) * (W - L - R);
+  const Y = v => T + (1 - (v - cfg.y0) / (cfg.y1 - cfg.y0)) * (Hh - T - B);
+  cfg.X = X; cfg.Y = Y; cfg.W = W; cfg.L = L; cfg.R = R;
+  const o = [`<defs><clipPath id="cp-${id}"><rect x="${L}" y="${T - 2}" width="${W - L - R}" height="${Hh - T - B + 4}"/></clipPath></defs>`];
+  for (const [a, b] of cfg.night || []) { const x0 = X(Math.max(a, cfg.t0)), x1 = X(Math.min(b, cfg.t1)); if (x1 > x0) o.push(`<rect class="night" x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${Hh - T - B}"/>`); }
+  for (let v = Math.ceil(cfg.y0 / cfg.dy - 1e-9) * cfg.dy; v <= cfg.y1 + 1e-9; v += cfg.dy) {
+    const y = Y(v).toFixed(1);
+    o.push(`<line class="grid" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="ax" x="${L - 5}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${cfg.fy(v)}</text>`);
+  }
+  const every = (W - L - R) / ((cfg.t1 - cfg.t0) / H) * 6 >= 34 ? 6 : 12;
+  for (let t = Math.ceil(cfg.t0 / H) * H; t <= cfg.t1; t += H) {
+    const h = lhour(t), x = X(t);
+    if (h === 0) o.push(`<line class="day" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T}" y2="${Hh - B}"/>` + (x + 30 < W - R ? `<text class="ax dayl" x="${(x + 4).toFixed(1)}" y="${Hh - B - 5}">${esc(F.wd.format(t))}</text>` : ''));
+    else if (h % every === 0 && x > L + 12 && x < W - R - 12) o.push(`<text class="ax" x="${x.toFixed(1)}" y="${Hh - 6}" text-anchor="middle">${hr(t)}</text>`);
+  }
+  o.push(`<g clip-path="url(#cp-${id})">`);
+  for (const s of cfg.series) {
+    const p = s.pts.filter(q => isFinite(q[1]) && q[0] >= cfg.t0 - 3 * H && q[0] <= cfg.t1 + 3 * H);
+    if (p.length < 2) continue;
+    const d = p.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('');
+    if (s.area) o.push(`<path class="${s.cls}-a" d="${d}L${X(p[p.length - 1][0]).toFixed(1)} ${Hh - B}L${X(p[0][0]).toFixed(1)} ${Hh - B}Z"/>`);
+    o.push(`<path class="${s.cls}" d="${d}"/>`);
+  }
+  o.push('</g>');
+  for (const a of cfg.arrows || []) { const x = X(a.t); if (x > L + 6 && x < W - R - 6) o.push(`<path class="warr" d="M0 -6L4 5L0 2.6L-4 5Z" transform="translate(${x.toFixed(1)} ${T - 9}) rotate(${((a.d + 180) % 360).toFixed(0)})"/>`); }
+  for (const l of cfg.labels || []) {
+    const x = Math.min(Math.max(X(l.t), L + 22), W - R - 22), y = Y(l.v);
+    if (X(l.t) < L || X(l.t) > W - R) continue;
+    const ty = l.up ? Math.max(y - 20, T + 2) : Math.min(y + 15, Hh - B - 14);
+    o.push(`<circle class="hl" cx="${X(l.t).toFixed(1)}" cy="${y.toFixed(1)}" r="3.2"/><text class="lbl" x="${x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle">${esc(l.a)}</text><text class="lbl2" x="${x.toFixed(1)}" y="${(ty + 12).toFixed(1)}" text-anchor="middle">${esc(l.b)}</text>`);
+  }
+  const nx = X(Date.now());
+  if (nx >= L && nx <= W - R) o.push(`<line class="nowl" x1="${nx.toFixed(1)}" x2="${nx.toFixed(1)}" y1="${T - 4}" y2="${Hh - B}"/>`);
+  for (const d of cfg.dots || []) if (isFinite(d.v) && X(d.t) >= L && X(d.t) <= W - R) o.push(`<circle class="${d.cls}" cx="${X(d.t).toFixed(1)}" cy="${Y(d.v).toFixed(1)}" r="4.6"/>`);
+  o.push(`<line class="hov" id="${id}Hov" x1="0" x2="0" y1="${T}" y2="${Hh - B}" visibility="hidden"/>`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  svg.setAttribute('height', Hh);
+  svg.innerHTML = o.join('');
+}
+function tipOn(id) {
+  const box = $(id + 'Box'), tip = box.querySelector('.tip');
+  const move = e => {
+    const c = charts[id]; if (!c || !c.tip) return;
+    const r = box.getBoundingClientRect(), x = e.clientX - r.left;
+    if (x < c.L || x > c.W - c.R) { hide(); return; }
+    const t = c.t0 + (x - c.L) / (c.W - c.L - c.R) * (c.t1 - c.t0), html = c.tip(t);
+    if (!html) { hide(); return; }
+    tip.innerHTML = html; tip.hidden = false;
+    const w = tip.offsetWidth; tip.style.left = Math.min(Math.max(x - w / 2, 0), r.width - w) + 'px';
+    const hv = $(id + 'Hov'); if (hv) { hv.setAttribute('x1', x); hv.setAttribute('x2', x); hv.setAttribute('visibility', 'visible'); }
+  };
+  const hide = () => { tip.hidden = true; const hv = $(id + 'Hov'); if (hv) hv.setAttribute('visibility', 'hidden'); };
+  box.addEventListener('pointermove', move);
+  box.addEventListener('pointerdown', move);
+  box.addEventListener('pointerleave', hide);
+}
+function niceRange(vals, padFrac, minSpan) {
+  const v = vals.filter(isFinite); if (!v.length) return [0, 1];
+  let lo = Math.min(...v), hi = Math.max(...v), span = Math.max(hi - lo, minSpan || 0.5);
+  const mid = (lo + hi) / 2; lo = mid - span / 2; hi = mid + span / 2;
+  return [lo - span * padFrac, hi + span * padFrac];
+}
+function window2() { const n = Date.now(), wide = $('tideBox').clientWidth > 640; return [n - (wide ? 14 : 10) * H, n + (wide ? 58 : 38) * H]; }
+
+/* ---------- render ---------- */
+function render() {
+  if (!D) return;
+  const jobs = [renderNow, renderTide, renderWind, renderPres, renderBite, renderFc, renderTable, renderMoon, renderMarine, renderAlerts, status];
+  for (const f of jobs) { try { f(); } catch (e) { console.error(f.name, e); } }
+}
+function status() {
+  const s = spot(), el = $('status');
+  const parts = [];
+  if (busy) parts.push('Updating…');
+  else if (D && D.at) {
+    const f = D.fail || {}, n = Object.keys(f).length;
+    parts.push(`Updated <b>${tm(D.at)}</b>`);
+    if (n && !navigator.onLine) parts.push('offline, showing saved data');
+    else if (f.pred || f.hilo) parts.push(D.pred ? 'NOAA not responding, showing saved tides' : 'NOAA tide feed not responding');
+    else if (f.om) parts.push(D.om ? 'forecast feed not responding, showing saved forecast' : 'forecast feed not responding');
+  } else if (D && !D.at && !busy) parts.push('No data yet');
+  parts.push(`Station: ${esc(STN[s.obs])}${s.pred !== s.obs ? ' (tide: ' + esc(STN[s.pred]) + ')' : ''}`);
+  el.innerHTML = parts.join(' · ');
+}
+
+function renderNow() {
+  const s = spot(), now = Date.now(), out = [];
+  // tide
+  {
+    let big = '–', ln = [], tr = '';
+    if (D.pred) {
+      const v = at(D.pred, now), nx = (D.hilo || []).find(e => e.t > now);
+      big = `${f1(v)}<small>ft</small>`;
+      if (nx) { tr = nx.type === 'H' ? '▲ Rising' : '▼ Falling'; ln.push(`${nx.type === 'H' ? 'High' : 'Low'} ${nx.v.toFixed(1)} ft at ${tm(nx.t)}`); }
+    }
+    const an = anomaly();
+    if (an) ln.push(`<span class="${Math.abs(an.d) >= 0.3 ? '' : 'm'}">${s.obs === s.pred ? `Observed ${an.obs.toFixed(1)} ft,` : `${esc(STN[s.obs])} running`} ${Math.abs(an.d).toFixed(1)} ft ${an.d < 0 ? 'below' : 'above'} predicted</span>`);
+    out.push(rd('Tide now · predicted', big + (tr ? `<span class="tr">${tr}</span>` : ''), ln));
+  }
+  // wind
+  {
+    const w = last(D.wind), fresh = w && now - w.t < 2 * H, c = D.om && D.om.c;
+    let big = '–', ln = [];
+    if (fresh) { big = `${arrow(w.d, 22)}${compass(w.d)} ${r0(spd(w.v))}<small>${U()}</small>`; ln.push(`Gusts ${r0(spd(w.g))} ${U()}`); ln.push(`<span class="m">${esc(STN[s.obs])} · ${tm(w.t)}</span>`); }
+    else if (c) { big = `${arrow(c.d, 22)}${compass(c.d)} ${r0(spd(c.v))}<small>${U()}</small>`; ln.push(`Gusts ${r0(spd(c.g))} ${U()}`); ln.push('<span class="m">Forecast model, station offline</span>'); }
+    const wv = D.sea && D.sea.length ? D.sea.reduce((a, b) => Math.abs(b.t - now) < Math.abs(a.t - now) ? b : a) : null;
+    if (wv && Math.abs(wv.t - now) < 2 * H) ln.push(`Gulf waves ${wv.v.toFixed(1)} ft · ${r0(wv.per)} s`);
+    out.push(rd('Wind', big, ln));
+  }
+  // pressure
+  {
+    const pr = presNow();
+    let big = '–', ln = [];
+    if (pr) { big = `${(pr.v * INHG).toFixed(2)}<small>inHg</small>`; if (pr.label) ln.push(`${pr.label} · ${Math.abs(pr.d3) < 0.005 ? 'no change' : (pr.d3 > 0 ? '+' : '−') + Math.abs(pr.d3).toFixed(2)} in 3 h`); ln.push(`<span class="m">${pr.v.toFixed(1)} mb · ${pr.model ? 'forecast model' : esc(STN[s.obs])}</span>`); }
+    out.push(rd('Barometer', big, ln));
+  }
+  // air and water
+  {
+    const c = D.om && D.om.c;
+    let big = '–', ln = [];
+    if (c) { big = `${r0(c.temp)}°<small>F</small>`; ln.push(`${wx(c.code)[0]} · feels ${r0(c.feels)}°`); }
+    if (D.wt && now - D.wt.t < 6 * H) ln.push(`Water ${D.wt.v.toFixed(0)}°F at ${esc(STN[s.obs])}`);
+    out.push(rd('Air and water', big, ln));
+  }
+  $('now').innerHTML = out.join('');
+}
+const rd = (lab, big, ln) => `<div class="rd"><div class="lab">${lab}</div><div class="big">${big}</div>${ln.map(l => `<div class="ln">${l}</div>`).join('')}</div>`;
+function anomaly() {
+  const s = spot(), o = last(D.wl);
+  if (!o || Date.now() - o.t > 2 * H) return null;
+  const pr = s.obs === s.pred ? at(D.pred, o.t) : at(D.opred, o.t);
+  return isFinite(pr) ? { obs: o.v, d: o.v - pr, t: o.t } : null;
+}
+function presNow() {
+  const now = Date.now(), o = D.pres, w = last(o);
+  let v, v3, src;
+  if (w && now - w.t < 2 * H) { v = w.v; v3 = at(o, w.t - 3 * H); src = `${STN[spot().obs]} · ${tm(w.t)}`; }
+  else if (D.om) { v = at(D.om.h, now, 'p'); v3 = at(D.om.h, now - 3 * H, 'p'); src = 'forecast model'; }
+  if (!isFinite(v)) return null;
+  const d3 = isFinite(v3) ? (v - v3) * INHG : NaN, a = Math.abs(d3);
+  const label = !isFinite(d3) ? '' : a < 0.02 ? 'Steady' : (d3 > 0 ? 'Rising' : 'Falling') + (a >= 0.06 ? ' fast' : '');
+  return { v, d3, label, src: esc(src), model: src === 'forecast model' };
+}
+
+function renderTide() {
+  const s = spot(), [t0, t1] = window2(), note = [];
+  $('tideSrc').textContent = `NOAA ${STN[s.pred]} · ft above MLLW`;
+  if (!D.pred) { $('tideSvg').innerHTML = ''; $('tideNote').innerHTML = D.fail && (D.fail.pred || D.fail.hilo) ? `<span class="err">Tide predictions did not load (${esc(D.fail.pred || D.fail.hilo)}). <a href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${s.pred}">Open NOAA tide page</a></span>` : ''; return; }
+  const obs = s.obs === s.pred ? (D.wl || []) : [];
+  const vals = D.pred.filter(p => p.t >= t0 && p.t <= t1).map(p => p.v).concat(obs.filter(p => p.t >= t0).map(p => p.v));
+  const [y0, y1] = niceRange(vals, 0.32, 0.8);
+  const span = y1 - y0, dy = span > 4 ? 1 : span > 1.6 ? 0.5 : 0.25;
+  drawChart('tide', {
+    t0, t1, y0, y1, dy, h: 230, top: 30, fy: v => (Math.round(v * 100) / 100).toString(),
+    night: nightBands(t0, t1, s.lat, s.lon),
+    series: [{ pts: D.pred.map(p => [p.t, p.v]), cls: 'pred', area: true }, { pts: obs.map(p => [p.t, p.v]), cls: 'obs' }],
+    dots: [{ t: Date.now(), v: at(D.pred, Date.now()), cls: 'nowd' }].concat(obs.length && Date.now() - last(obs).t < 2 * H ? [{ t: last(obs).t, v: last(obs).v, cls: 'obsd' }] : []),
+    labels: (D.hilo || []).filter(e => e.t >= t0 && e.t <= t1).map(e => ({ t: e.t, v: e.v, up: e.type === 'H', a: `${e.type === 'H' ? 'H' : 'L'} ${e.v.toFixed(1)}`, b: tms(e.t) })),
+    tip: t => { const p = at(D.pred, t), o = obs.length ? at(obs, t) : NaN; return isFinite(p) ? `<b>${esc(F.wd.format(t))} ${tm(t)}</b><br>Predicted ${p.toFixed(2)} ft${isFinite(o) ? `<br>Observed ${o.toFixed(2)} ft` : ''}` : ''; }
+  });
+  const an = anomaly();
+  if (an) note.push(`Water at ${esc(STN[s.obs])} is running ${Math.abs(an.d).toFixed(1)} ft ${an.d < 0 ? 'below' : 'above'} the prediction (as of ${tm(an.t)}).`);
+  if (s.obs !== s.pred) note.push(`No live gauge at ${esc(STN[s.pred])}; the observed line is left off.`);
+  if (s.sub) note.push(`NOAA publishes only highs and lows for ${esc(STN[s.pred])}, so the curve between them is estimated.`);
+  const r = D.hilo && D.hilo.filter(e => dkey(e.t) === dkey(Date.now()));
+  if (r && r.length) { const hs = r.map(e => e.v); note.push(`Today's range ${(Math.max(...hs) - Math.min(...hs)).toFixed(1)} ft.`); }
+  $('tideNote').innerHTML = note.join(' ');
+}
+
+function renderWind() {
+  const s = spot(), [t0, t1] = window2(), om = D.om ? D.om.h : [], ob = D.wind || [];
+  $('windSrc').textContent = `${U()} · observed at ${STN[s.obs]}, forecast for the spot`;
+  if (!om.length && !ob.length) { $('windSvg').innerHTML = ''; return; }
+  const obs = thin(ob, 3);
+  const vals = om.filter(p => p.t >= t0 && p.t <= t1).map(p => spd(p.g)).concat(obs.filter(p => p.t >= t0).map(p => spd(p.g)));
+  const mx = Math.max(10, ...vals.filter(isFinite)), y1 = Math.ceil((mx + 2) / 5) * 5, dy = y1 > 30 ? 10 : 5;
+  const ev = (W => W < 520 ? 6 : 3)($('windBox').clientWidth);
+  drawChart('wind', {
+    t0, t1, y0: 0, y1, dy, h: 200, top: 24, fy: v => v.toFixed(0),
+    night: nightBands(t0, t1, s.lat, s.lon),
+    series: [
+      { pts: om.map(p => [p.t, spd(p.g)]), cls: 'gust' },
+      { pts: om.filter(p => p.t >= (last(ob) ? last(ob).t - H : 0)).map(p => [p.t, spd(p.v)]), cls: 'pred' },
+      { pts: obs.map(p => [p.t, spd(p.v)]), cls: 'obs' }
+    ],
+    arrows: om.filter(p => p.t >= t0 && p.t <= t1 && lhour(p.t) % ev === 0).map(p => ({ t: p.t, d: p.d })),
+    tip: t => {
+      const f = at(om, t), g = at(om, t, 'g'), o = at(obs, t), og = at(obs, t, 'g'), near = om.reduce((a, b) => !a || Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a, null);
+      let h = `<b>${esc(F.wd.format(t))} ${tm(t)}</b>`;
+      if (isFinite(o)) h += `<br>Observed ${r0(spd(o))} g ${r0(spd(og))} ${U()}`;
+      if (isFinite(f)) h += `<br>Forecast ${compass(near && near.d)} ${r0(spd(f))} g ${r0(spd(g))} ${U()}`;
+      return h;
+    }
+  });
+}
+function thin(a, n) { return (a || []).filter((p, i) => i % n === 0 || i === a.length - 1); }
+
+function renderPres() {
+  const s = spot(), n = Date.now(), t0 = n - 24 * H, t1 = n + 48 * H, ob = thin(D.pres, 3), om = D.om ? D.om.h : [];
+  $('presSrc').textContent = `inHg · ${STN[s.obs]} and forecast`;
+  if (!ob.length && !om.length) { $('presSvg').innerHTML = ''; $('presNote').textContent = ''; return; }
+  const fc = om.filter(p => p.t >= (last(ob) ? last(ob).t - H : t0));
+  const vals = ob.map(p => p.v * INHG).concat(fc.filter(p => p.t <= t1).map(p => p.p * INHG));
+  const [y0, y1] = niceRange(vals, 0.15, 0.12), span = y1 - y0;
+  drawChart('pres', {
+    t0, t1, y0, y1, dy: span > 0.6 ? 0.2 : span > 0.25 ? 0.1 : 0.05, h: 170, top: 16, fy: v => v.toFixed(2),
+    series: [{ pts: fc.map(p => [p.t, p.p * INHG]), cls: 'fcp' }, { pts: ob.map(p => [p.t, p.v * INHG]), cls: 'obs' }],
+    tip: t => { const o = at(ob, t), f = at(om, t, 'p'); return `<b>${esc(F.wd.format(t))} ${tm(t)}</b>${isFinite(o) ? `<br>Observed ${(o * INHG).toFixed(2)} inHg` : ''}${isFinite(f) ? `<br>Forecast ${(f * INHG).toFixed(2)} inHg` : ''}`; }
+  });
+  const pr = presNow();
+  let note = pr && pr.label ? `${pr.label} over the last 3 hours.` : '';
+  const f24 = at(om, n + 24 * H, 'p'), nowv = pr ? pr.v : NaN;
+  if (isFinite(f24) && isFinite(nowv)) { const d = (f24 - nowv) * INHG; note += ` Forecast ${Math.abs(d) < 0.03 ? 'about steady' : (d > 0 ? 'up ' : 'down ') + Math.abs(d).toFixed(2) + ' in'} by this time tomorrow.`; }
+  $('presNote').textContent = note.trim();
+}
+
+/* ---------- bite windows ---------- */
+function biteDay(d0, s, moonEv, sunEv) {
+  const step = 15 * MIN, d1 = d0 + DAY, pts = [];
+  const om = D.om ? D.om.h : null, pred = D.pred;
+  const rate = t => (at(pred, t + 15 * MIN) - at(pred, t - 15 * MIN)) * 2;
+  let mr = 0;
+  if (pred) for (let t = d0; t < d1; t += step) { const r = Math.abs(rate(t)); if (isFinite(r) && r > mr) mr = r; }
+  for (let t = d0; t < d1; t += step) {
+    let sc = 0; const why = [];
+    const maj = moonEv.find(e => (e.type === 'over' || e.type === 'under') && Math.abs(e.t - t) <= 60 * MIN);
+    const mnr = moonEv.find(e => (e.type === 'rise' || e.type === 'set') && Math.abs(e.t - t) <= 30 * MIN);
+    if (maj) { sc += 2; why.push(maj.type === 'over' ? 'Moon overhead' : 'Moon underfoot'); }
+    else if (mnr) { sc += 1; why.push(mnr.type === 'rise' ? 'Moonrise' : 'Moonset'); }
+    const sun = sunEv.find(e => (e.type === 'rise' || e.type === 'set') && Math.abs(e.t - t) <= 60 * MIN);
+    if (sun) { sc += 1; why.push(sun.type === 'rise' ? 'First light' : 'Last light'); }
+    if (pred && mr > 0.02) {
+      const r = rate(t), f = Math.abs(r) / mr;
+      if (f >= 0.5) { sc += 1; why.push(r > 0 ? 'Incoming tide' : 'Outgoing tide'); }
+      else if (f < 0.15) { sc -= 1; why.push('Slack water'); }
+    }
+    if (om) {
+      const w = at(om, t);
+      if (w >= 20) { sc -= 2; why.push('Wind 20+ mph'); } else if (w >= 15) { sc -= 1; why.push('Wind 15+ mph'); }
+      const p = at(om, t, 'p'), p3 = at(om, t - 3 * H, 'p'), dp = (p - p3) * INHG;
+      if (dp <= -0.02) { sc += 1; why.push('Falling barometer'); } else if (dp >= 0.06) { sc -= 1; why.push('Barometer rising fast'); }
+    }
+    pts.push({ t, sc, why });
+  }
+  const runs = [];
+  let cur = null;
+  for (const p of pts) {
+    if (p.sc >= 2) { if (!cur) cur = { a: p.t, b: p.t + step, top: p.sc, why: new Set(p.why), pk: [p] }; else { cur.b = p.t + step; if (p.sc > cur.top) { cur.top = p.sc; cur.why = new Set(p.why); } else if (p.sc === cur.top) p.why.forEach(w => cur.why.add(w)); } }
+    else if (cur) { runs.push(cur); cur = null; }
+  }
+  if (cur) runs.push(cur);
+  return runs.filter(r => r.b - r.a >= 30 * MIN).map(r => ({ a: r.a, b: r.b, best: r.top >= 3, why: [...r.why].filter(w => !/Slack|Wind|rising fast/.test(w)) }));
+}
+function renderBite() {
+  const s = spot(), now = Date.now(), d0 = dayStart(now), out = [];
+  const moonEv = skyEvents('moon', d0 - 3 * H, d0 + 3 * DAY + 3 * H, s.lat, s.lon), sunEv = skyEvents('sun', d0 - 3 * H, d0 + 3 * DAY + 3 * H, s.lat, s.lon);
+  for (let i = 0; i < 3; i++) {
+    const a = dayStart(d0 + i * DAY + 3 * H), b = dayStart(a + 27 * H), len = b - a;
+    const wins = biteDay(a, s, moonEv, sunEv), pc = t => ((Math.min(Math.max(t, a), b) - a) / len * 100).toFixed(2);
+    const bar = [];
+    for (const [x, y] of nightBands(a, b, s.lat, s.lon)) bar.push(`<span class="nt" style="left:${pc(x)}%;width:${(pc(y) - pc(x)).toFixed(2)}%"></span>`);
+    for (const w of wins) bar.push(`<span class="${w.best ? 'bs' : 'gd'}" style="left:${pc(w.a)}%;width:${(pc(w.b) - pc(w.a)).toFixed(2)}%"></span>`);
+    if (now >= a && now < b) bar.push(`<span class="nw" style="left:${pc(now)}%"></span>`);
+    const list = wins.length ? wins.map(w => `<li><span class="tag ${w.best ? 'bs' : ''}">${w.best ? 'Best' : 'Good'}</span><span>${tm(w.a)} – ${tm(w.b)}</span><span class="why">${esc(w.why.join(' · '))}</span></li>`).join('') : '<li class="none">No strong windows. Fish the moving water.</li>';
+    out.push(`<div class="bday"><h3>${dayName(a + 12 * H)} · ${esc(F.md.format(a + 12 * H))}</h3><div class="bar">${bar.join('')}</div><div class="ticks"><span style="left:0">12a</span><span style="left:25%">6a</span><span style="left:50%">12p</span><span style="left:75%">6p</span><span style="left:100%">12a</span></div><ul class="wins">${list}</ul></div>`);
+  }
+  $('bite').innerHTML = out.join('');
+}
+
+/* ---------- forecast ---------- */
+function wx(c) {
+  if (c == null) return ['—', 'cloud'];
+  if (c === 0) return ['Clear', 'sun'];
+  if (c === 1) return ['Mostly clear', 'sun'];
+  if (c === 2) return ['Partly cloudy', 'part'];
+  if (c === 3) return ['Cloudy', 'cloud'];
+  if (c === 45 || c === 48) return ['Fog', 'fog'];
+  if (c >= 51 && c <= 57) return ['Drizzle', 'rain'];
+  if (c >= 61 && c <= 67) return [c === 61 ? 'Light rain' : c >= 65 ? 'Heavy rain' : 'Rain', 'rain'];
+  if (c >= 71 && c <= 77) return ['Snow', 'snow'];
+  if (c >= 80 && c <= 82) return [c === 82 ? 'Heavy showers' : 'Showers', 'rain'];
+  if (c === 85 || c === 86) return ['Snow showers', 'snow'];
+  if (c >= 95) return ['Thunderstorms', 'storm'];
+  return ['—', 'cloud'];
+}
+const CL = (x, y, k) => `<path class="${k || 'c'}" transform="translate(${x} ${y})" d="M3 20h17a5 5 0 0 0 .7-9.95A7.5 7.5 0 0 0 6.2 9.6 5.3 5.3 0 0 0 3 20z"/>`;
+const SUN = (x, y, r) => `<g transform="translate(${x} ${y})"><circle class="s" r="${r}"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<line class="r" x1="0" y1="${-(r + 3)}" x2="0" y2="${-(r + 5.5)}" transform="rotate(${a})"/>`).join('')}</g>`;
+const MOONI = (x, y) => `<path class="m" transform="translate(${x} ${y})" d="M2 -9a9.5 9.5 0 1 0 8 14A8 8 0 0 1 2 -9z"/>`;
+function icon(kind, night) {
+  let g = '';
+  if (kind === 'sun') g = night ? MOONI(14, 16) : SUN(16, 16, 6);
+  else if (kind === 'part') g = (night ? MOONI(11, 11) : SUN(12, 11, 5)) + CL(5, 7);
+  else if (kind === 'cloud') g = CL(3, 4, 'c2');
+  else if (kind === 'fog') g = CL(3, 0, 'c2') + '<line class="fg" x1="6" y1="24" x2="26" y2="24"/><line class="fg" x1="9" y1="28" x2="23" y2="28"/>';
+  else if (kind === 'rain') g = CL(3, 0, 'c2') + '<line class="dr" x1="10" y1="23" x2="8.5" y2="28"/><line class="dr" x1="16" y1="23" x2="14.5" y2="28"/><line class="dr" x1="22" y1="23" x2="20.5" y2="28"/>';
+  else if (kind === 'storm') g = CL(3, 0, 'c2') + '<path class="bo" d="M17 20l-5 7h4l-2 5 6-8h-4l2-4z"/>';
+  else if (kind === 'snow') g = CL(3, 0, 'c2') + '<circle class="sn" cx="10" cy="25" r="1.6"/><circle class="sn" cx="16" cy="27" r="1.6"/><circle class="sn" cx="22" cy="25" r="1.6"/>';
+  return `<svg class="ic" viewBox="0 0 32 32" aria-hidden="true">${g}</svg>`;
+}
+function renderFc() {
+  const s = spot();
+  if (!D.om) { $('hours').innerHTML = ''; $('days').innerHTML = D.fail && D.fail.om ? `<p class="err">Forecast did not load (${esc(D.fail.om)}).</p>` : ''; $('fcSrc').textContent = ''; return; }
+  $('fcSrc').textContent = `Open-Meteo · wind in ${U()} · updated ${tm(D.t.om || D.at)}`;
+  const now = Date.now(), hs = D.om.h.filter(h => h.t >= now - H + 1 && h.t < now + 24 * H);
+  $('hours').innerHTML = hs.map((h, i) => {
+    const night = bodyPos('sun', h.t + 30 * MIN, s.lat, s.lon).alt < -0.8;
+    return `<div><div class="h">${i === 0 ? 'Now' : hr(h.t)}</div>${icon(wx(h.code)[1], night)}<div class="t">${r0(h.temp)}°</div><div class="p">${h.pop >= 10 ? h.pop + '%' : ''}</div><div class="w">${arrow(h.d, 14)}${r0(spd(h.v))}${h.g - h.v >= 8 ? '/' + r0(spd(h.g)) : ''}</div></div>`;
+  }).join('');
+  const tk = dkey(now);
+  $('days').innerHTML = D.om.d.filter(d => dkey(d.t + 12 * H) >= tk).map(d => {
+    const [txt, k] = wx(d.code);
+    return `<div class="row"><div class="d">${dayName(d.t + 12 * H)}</div>${icon(k)}<div class="x">${esc(txt)}${d.pop >= 10 ? ` · ${d.pop}% rain` : ''}<small>${arrow(d.d, 13)}${compass(d.d)} ${r0(spd(d.v))} ${U()}, gusts ${r0(spd(d.g))}</small></div><div class="tmp"><b>${r0(d.hi)}°</b> <span>${r0(d.lo)}°</span></div></div>`;
+  }).join('');
+}
+
+function renderTable() {
+  const now = Date.now(), tk = dkey(now), byDay = {};
+  for (const e of D.hilo || []) { const k = dkey(e.t); if (k >= tk) (byDay[k] = byDay[k] || []).push(e); }
+  const ks = Object.keys(byDay).sort().slice(0, 7);
+  $('tideTable').innerHTML = ks.length ? ks.map(k => `<div class="row ${k === tk ? 'today' : ''}"><div class="d">${dayName(byDay[k][0].t)}</div><div class="ev">${byDay[k].map(e => `<span class="${e.type === 'L' ? 'lo' : ''}"><b>${e.type}</b>${tm(e.t)} · ${e.v.toFixed(1)} ft</span>`).join('')}</div></div>`).join('') : '<p class="note">Tide table will show once NOAA predictions load.</p>';
+}
+
+function moonSVG(el) {
+  const k = (1 - Math.cos(el * RAD)) / 2, r = 40, waxing = el < 180, rx = Math.abs(1 - 2 * k) * r;
+  const sweep = k > 0.5 ? 1 : 0;
+  const lit = `M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${sweep} 0 ${-r}Z`;
+  return `<svg viewBox="-48 -48 96 96" role="img" aria-label="Moon ${Math.round(k * 100)} percent lit"><circle r="${r}" fill="#2b3c44"/><path d="${lit}" fill="#f1ead2" transform="scale(${waxing ? 1 : -1} 1)"/><circle r="${r}" fill="none" stroke="var(--line)"/></svg>`;
+}
+function renderMoon() {
+  const s = spot(), now = Date.now(), d0 = dayStart(now), d1 = dayStart(d0 + 27 * H);
+  const m = skyEvents('moon', d0, d1, s.lat, s.lon), su = skyEvents('sun', d0, d1, s.lat, s.lon);
+  const el = moonEl(now), k = (1 - Math.cos(el * RAD)) / 2;
+  const g = (a, t) => { const e = a.find(x => x.type === t); return e ? tm(e.t) : '—'; };
+  const nf = nextPhase(now, 180), nn = nextPhase(now, 0);
+  const nxt = [[nf, 'Full moon'], [nn, 'New moon']].filter(x => x[0]).sort((a, b) => a[0] - b[0]);
+  $('moon').innerHTML = `<div class="moon">${moonSVG(el)}<div><div class="big">${phaseName(el)}</div><p>${Math.round(k * 100)}% lit · ${nxt.map(x => `${x[1]} ${esc(F.md.format(x[0]))}`).join(' · ')}</p></div></div>
+  <div class="mgrid"><div><span>Moonrise</span><b>${g(m, 'rise')}</b></div><div><span>Moonset</span><b>${g(m, 'set')}</b></div><div><span>Moon overhead</span><b>${g(m, 'over')}</b></div><div><span>Moon underfoot</span><b>${g(m, 'under')}</b></div><div><span>Sunrise</span><b>${g(su, 'rise')}</b></div><div><span>Sunset</span><b>${g(su, 'set')}</b></div></div>`;
+}
+
+function renderMarine() {
+  const z = D.mz, el = $('marine');
+  if (!z || (!z.per && !z.syn)) { $('mzSrc').textContent = ''; el.innerHTML = D.fail && D.fail.mz ? `<p class="note">Marine forecast did not load. <a href="https://www.weather.gov/hgx/marine">Open NWS marine page</a></p>` : '<p class="note">Loading…</p>'; return; }
+  $('mzSrc').textContent = z.issued ? `issued ${tm(z.issued)} ${dayName(z.issued) === 'Today' ? '' : dayName(z.issued)}` : '';
+  el.innerHTML = (z.name ? `<h3>${esc(z.name)}</h3>` : '') + (z.head || []).map(h => `<div class="hd">${esc(h)}</div>`).join('') +
+    ((z.per || []).length ? `<dl>${z.per.slice(0, 4).map(p => `<dt>${esc(p.name)}</dt><dd>${esc(p.text)}</dd>`).join('')}</dl>` : '') +
+    (z.syn ? `<details><summary>Synopsis</summary><p>${esc(z.syn)}</p></details>` : '');
+}
+
+function renderAlerts() {
+  const a = (D.al || []).filter(x => !x.ends || Date.parse(x.ends) > Date.now()), el = $('alerts');
+  el.hidden = !a.length;
+  el.innerHTML = a.length ? `<div class="wrap">${a.map(x => `<details><summary>${esc(x.event)}${x.ends ? ' until ' + tm(Date.parse(x.ends)) + ' ' + esc(dayName(Date.parse(x.ends)).replace('Today', 'today').replace('Tomorrow', 'tomorrow')) : ''}</summary><p>${esc(x.desc || x.headline || '')}${x.instr ? '\n\n' + esc(x.instr) : ''}</p></details>`).join('')}</div>` : '';
+}
+
+/* ---------- controls ---------- */
+const sel = $('spot');
+sel.innerHTML = SPOTS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+sel.value = spot().id;
+sel.addEventListener('change', () => { prefs.spot = sel.value; store.set('fc_prefs', prefs); load(); });
+function units() { $('u-mph').setAttribute('aria-pressed', prefs.unit !== 'kn'); $('u-kn').setAttribute('aria-pressed', prefs.unit === 'kn'); }
+$('u-mph').addEventListener('click', () => { prefs.unit = 'mph'; store.set('fc_prefs', prefs); units(); render(); });
+$('u-kn').addEventListener('click', () => { prefs.unit = 'kn'; store.set('fc_prefs', prefs); units(); render(); });
+$('refresh').addEventListener('click', () => load(true));
+if (!navigator.geolocation) $('near').hidden = true;
+$('near').addEventListener('click', () => {
+  const b = $('near'); b.textContent = 'Locating…';
+  navigator.geolocation.getCurrentPosition(p => {
+    const { latitude: la, longitude: lo } = p.coords;
+    const dist = s => Math.hypot(s.lat - la, (s.lon - lo) * Math.cos(la * RAD));
+    const best = SPOTS.slice().sort((a, c) => dist(a) - dist(c))[0];
+    b.textContent = 'Nearest'; prefs.spot = best.id; sel.value = best.id; store.set('fc_prefs', prefs); load();
+  }, () => { b.textContent = 'No location'; setTimeout(() => b.textContent = 'Nearest', 2500); }, { timeout: 10000, maximumAge: 600000 });
+});
+units();
+['tide', 'wind', 'pres'].forEach(tipOn);
+let rw = 0;
+const ro = new ResizeObserver(() => { const w = $('tideBox').clientWidth; if (Math.abs(w - rw) > 4) { rw = w; render(); } });
+ro.observe($('tideBox'));
+const due = () => D && Date.now() - (D.tried || D.at || 0) > 10 * MIN && !busy;
+setInterval(() => { if (document.visibilityState === 'visible') { if (due()) load(true); else render(); } }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && due()) load(true); });
+window.addEventListener('online', () => load(true));
+load();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
+}
+</script>
+</body>
+</html>
