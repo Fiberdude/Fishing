@@ -212,6 +212,9 @@ svg .warr{fill:var(--mut)}
 .mwrap.full .mfs{top:calc(10px + env(safe-area-inset-top))}
 .mwrap.full .leaflet-top{top:env(safe-area-inset-top)}
 html.mfull,html.mfull body{overflow:hidden}
+.mrm{font-size:13px;color:var(--mut);margin:6px 0 0}
+.mwrap.full .mrm{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.lnk{background:none;border:0;padding:6px 0;color:var(--sea);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 </style>
   <section class="o3" id="c-map">
     <h2>Wind map <span class="src" id="mapSrc">forecast, next 48 hours</span></h2>
@@ -225,6 +228,7 @@ html.mfull,html.mfull body{overflow:hidden}
         <input id="mStep" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour">
         <span id="mTime" class="mtime">Now</span>
       </div>
+      <p class="mrm" id="mRM" hidden></p>
       <div class="mleg" id="mLeg"></div>
     </div>
     <p class="note">Streaks drift with the forecast wind and are colored by speed. Arrows with a number are live NOAA station readings. Tap the map for the wind at that point, tap a dot to switch spots, or open Full screen to move around.</p>
@@ -1113,7 +1117,8 @@ const MET = { '8770613': [29.6817, -94.985], '8771013': [29.4813, -94.9173], '87
 const WCOL = ['#9fd0ec', '#43a6e0', '#f2c230', '#f39a1e', '#ef5a2a', '#d24c9c'], WLAB = ['Under 5', '5–10', '10–15', '15–20', '20–25', '25+'];
 const wbin = v => v < 5 ? 0 : v < 10 ? 1 : v < 15 ? 2 : v < 20 ? 3 : v < 25 ? 4 : 5;
 const HOME = [[28.76, -95.64], [29.76, -94.58]];
-const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, COARSE = matchMedia('(pointer: coarse)').matches;
+const OS_RM = matchMedia('(prefers-reduced-motion: reduce)').matches, COARSE = matchMedia('(pointer: coarse)').matches;
+let RM = OS_RM && !prefs.motion;
 const SPEED = 0.09, FADE = 0.88, PLAY_RATE = 1.6;   // px per frame per mph, trail fade per frame, forecast hours per second
 const FU = new Float32Array(GN), FV = new Float32Array(GN), FG = new Float32Array(GN), FS = new Float32Array(GN);
 const FL = { cv: null, ctx: null, w: 0, h: 0, ax: 0, bx: 1, ay: 0, by: -1, gx0: 0, gx1: 0, gy0: 0, gy1: 0, n: 0, p: new Float32Array(0), hold: false, segs: Array.from({ length: WCOL.length * 3 }, () => []) };
@@ -1272,7 +1277,7 @@ function drawStill() {
 }
 function flowLoop(ts) {
   rafId = 0;
-  if (!FL.cv || !mapVis || document.hidden) { lastTs = 0; return; }
+  if (RM || !FL.cv || !mapVis || document.hidden) { lastTs = 0; return; }
   rafId = requestAnimationFrame(flowLoop);
   const dt = lastTs ? Math.min(48, Math.max(1, ts - lastTs)) : 16.7; lastTs = ts;
   if (playing) { mT += dt / 1000 * PLAY_RATE; if (mT > mMax()) mT = 0; syncUI(); }
@@ -1355,6 +1360,19 @@ async function startMap() {
   try { await loadLeaflet(); } catch (e) { $('windMap').innerHTML = '<div class="map-off">The map needs an internet connection.</div>'; mapOn = false; return; }
   initMap(); renderMap(); mapRefresh(false);
 }
+// Shown only when the phone is set to reduce motion.
+function rmUI() {
+  const el = $('mRM');
+  if (!OS_RM) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = RM ? 'Your phone is set to reduce motion, so the streaks hold still. <button type="button" class="lnk" id="mRMb">Show moving streaks</button>' : '<button type="button" class="lnk" id="mRMb">Stop the moving streaks</button>';
+  $('mRMb').addEventListener('click', () => {
+    prefs.motion = RM; store.set('fc_prefs', prefs); RM = OS_RM && !prefs.motion;
+    stopPlay(); rmUI();
+    if (FL.cv) { FL.ctx.clearRect(0, 0, FL.w, FL.h); if (RM) drawStill(); else flowGo(); }
+  });
+}
+rmUI();
 function stopPlay() { playing = false; if (playT) { clearInterval(playT); playT = null; } $('mPlay').setAttribute('aria-pressed', 'false'); $('mPlay').textContent = 'Play'; }
 $('mStep').addEventListener('input', e => { mT = +e.target.value; stopPlay(); if (MAP) MAP.closePopup(); syncUI(true); if (RM) drawStill(); });
 $('mPlay').addEventListener('click', () => {
@@ -1409,6 +1427,26 @@ const due = () => D && Date.now() - (D.tried || D.at || 0) > 10 * MIN && !busy;
 setInterval(() => { if (document.visibilityState === 'visible') { if (due()) load(true); else render(); } }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && due()) load(true); });
 window.addEventListener('online', () => { load(true); if (!MAP) startMap(); });
+// Bump BUILD with every update. The app compares it with the copy on the server and reloads once if it changed,
+// so the phone's home-screen app picks up new versions without being force-closed.
+const BUILD = '2026-12-20-5';
+async function checkUpdate() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  try {
+    const r = await fetch('index.html', { cache: 'no-store' });
+    if (!r.ok) return;
+    const m = /const BUILD = '([^']+)'/.exec(await r.text());
+    if (!m || m[1] === BUILD || sessionStorage.getItem('fc_upd') === m[1]) return;
+    sessionStorage.setItem('fc_upd', m[1]);
+    location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+  } catch (e) { }
+}
+let lastCheck = 0;
+const maybeCheck = () => { if (Date.now() - lastCheck > 5 * MIN) { lastCheck = Date.now(); checkUpdate(); } };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') maybeCheck(); });
+setTimeout(maybeCheck, 4000);
+setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastCheck > 30 * MIN) maybeCheck(); }, 60000);
+
 load();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
