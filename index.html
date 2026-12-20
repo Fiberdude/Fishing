@@ -135,6 +135,39 @@ svg .warr{fill:var(--mut)}
     <div class="key"><span><i class="o"></i>Observed</span><span><i></i>Forecast</span><span><i class="g"></i>Gusts</span><span><i class="nw"></i>Now</span><span>Arrows point downwind</span></div>
   </section>
 
+<style>
+.map{height:min(60vh,470px);min-height:330px;margin-top:10px;border-radius:12px;overflow:hidden;background:var(--line);position:relative;z-index:0}
+.map.leaflet-container{font:13px/1.4 Barlow,system-ui,sans-serif;background:#dfe8ea}
+.map .leaflet-tile-pane{filter:grayscale(.8) contrast(.92) brightness(1.04)}
+@media (prefers-color-scheme:dark){.map.leaflet-container{background:#16262b}.map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.55) brightness(.8) contrast(.9)}.sa path{fill:#fff!important;stroke:#0b2228!important}.sa b{background:#fff!important;color:#0b2228!important}}
+.map-off{display:grid;place-items:center;height:100%;color:var(--mut);font-size:15px;padding:16px;text-align:center}
+.mctl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.mbtn{min-height:44px;min-width:72px;border-radius:10px;border:0;background:var(--sea);color:var(--bg);font:inherit;font-weight:600;cursor:pointer;padding:0 12px}
+.mbtn[aria-pressed=true]{background:var(--buoy)}
+#mStep{flex:1;height:44px;margin:0;accent-color:var(--sea)}
+.mtime{min-width:5.6em;text-align:right;font-weight:600;font-size:15px;white-space:nowrap}
+.mleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin-top:6px}
+.mleg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.wa svg,.sa svg{display:block;overflow:visible}
+.wa path{stroke:rgba(0,0,0,.6);stroke-width:.9;stroke-linejoin:round}
+.sa{display:flex;flex-direction:column;align-items:center}
+.sa path{fill:#0b2228;stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
+.sa b{font:600 11px/1.35 Barlow,sans-serif;background:#0b2228;color:#fff;border-radius:4px;padding:0 4px;margin-top:-2px}
+.leaflet-tooltip.spt{font:600 12px/1.3 Barlow,sans-serif;padding:2px 6px}
+.leaflet-popup-content{font:14px/1.4 Barlow,sans-serif;margin:8px 12px}
+</style>
+  <section class="o3" id="c-map">
+    <h2>Wind map <span class="src" id="mapSrc">forecast, next 48 hours</span></h2>
+    <div class="map" id="windMap" aria-label="Wind map from Baytown to Freeport"><div class="map-off">The map loads when you scroll here.</div></div>
+    <div class="mctl">
+      <button id="mPlay" class="mbtn" type="button" aria-pressed="false">Play</button>
+      <input id="mStep" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour">
+      <span id="mTime" class="mtime">Now</span>
+    </div>
+    <div class="mleg" id="mLeg"></div>
+    <p class="note">Colored arrows show forecast wind and point downwind. Arrows with a number show live NOAA station readings at Now. Tap an arrow for the numbers, or tap a dot to switch spots.</p>
+  </section>
+
   <section class="o6" id="c-pres">
     <h2>Barometer <span class="src" id="presSrc"></span></h2>
     <div class="chart" id="presBox"><svg id="presSvg" role="img" aria-label="Barometric pressure chart"></svg><div class="tip" hidden></div></div>
@@ -252,7 +285,7 @@ footer p{margin:0 0 6px;max-width:80ch}
 footer a{color:var(--sea)}
 </style>
 <footer class="wrap">
-  <p>Tides, water level, wind, pressure and water temperature: <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides &amp; Currents</a>. Forecast and Gulf waves: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (CC BY 4.0). Alerts and marine forecast: <a href="https://www.weather.gov/hgx/marine">National Weather Service Houston/Galveston</a>. Moon and sun times are computed on this device.</p>
+  <p>Tides, water level, wind, pressure and water temperature: <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides &amp; Currents</a>. Forecast and Gulf waves: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (CC BY 4.0). Alerts and marine forecast: <a href="https://www.weather.gov/hgx/marine">National Weather Service Houston/Galveston</a>. Map tiles: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Moon and sun times are computed on this device.</p>
   <p>Predicted tides are astronomical only. Wind pushes water in and out of the bay, so trust the observed line when they differ. Not for navigation.</p>
 </footer>
 
@@ -489,6 +522,7 @@ async function load(quiet) {
   D = N; busy = false;
   if (Object.keys(N.t).length) store.set('fc_d_' + s.id, N);
   render();
+  if (MAP) mapRefresh(false);
 }
 
 /* ---------- charts ---------- */
@@ -564,7 +598,7 @@ function window2() { const n = Date.now(), wide = $('tideBox').clientWidth > 640
 /* ---------- render ---------- */
 function render() {
   if (!D) return;
-  const jobs = [renderNow, renderTide, renderWind, renderPres, renderBite, renderFc, renderTable, renderMoon, renderMarine, renderAlerts, status];
+  const jobs = [renderNow, renderTide, renderWind, renderPres, renderBite, renderFc, renderTable, renderMoon, renderMarine, renderAlerts, renderMap, status];
   for (const f of jobs) { try { f(); } catch (e) { console.error(f.name, e); } }
 }
 function status() {
@@ -851,6 +885,135 @@ function renderAlerts() {
   el.innerHTML = a.length ? `<div class="wrap">${a.map(x => `<details><summary>${esc(x.event)}${x.ends ? ' until ' + tm(Date.parse(x.ends)) + ' ' + esc(dayName(Date.parse(x.ends)).replace('Today', 'today').replace('Tomorrow', 'tomorrow')) : ''}</summary><p>${esc(x.desc || x.headline || '')}${x.instr ? '\n\n' + esc(x.instr) : ''}</p></details>`).join('')}</div>` : '';
 }
 
+/* ---------- wind map ---------- */
+const GRID = [];
+for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) GRID.push([Math.round((28.9 + i * 0.1) * 100) / 100, Math.round((-95.4 + j * 0.1) * 100) / 100]);
+const MET = { '8770613': [29.6817, -94.985], '8771013': [29.4813, -94.9173], '8771341': [29.3575, -94.7247], '8771450': [29.31, -94.7933], '8771486': [29.3026, -94.8971], '8771972': [29.095, -95.1133], '8772471': [28.9357, -95.2942] };
+const WCOL = ['#8ec5e3', '#3a97cc', '#f2c230', '#f39a1e', '#e4521f', '#a8327a'], WLAB = ['Under 5', '5–10', '10–15', '15–20', '20–25', '25+'];
+const wcol = v => WCOL[[5, 10, 15, 20, 25].filter(x => v >= x).length];
+const ARW = 'M0 -11L5.5 -2.5L1.7 -2.5L1.7 10L-1.7 10L-1.7 -2.5L-5.5 -2.5Z';
+let MAP = null, mapData = null, mStep = 0, playT = null, mapOn = false, mapSel = null;
+const stnObs = {}, stnMk = {}, spotMk = {};
+let arrows = [];
+
+async function loadLeaflet() {
+  if (window.L) return;
+  const add = (tag, a) => new Promise((ok, bad) => { const e = document.createElement(tag); Object.assign(e, a); e.crossOrigin = 'anonymous'; e.onload = ok; e.onerror = bad; document.head.appendChild(e); });
+  for (const base of ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/', 'https://unpkg.com/leaflet@1.9.4/dist/']) {
+    try {
+      await Promise.all([
+        add('link', { rel: 'stylesheet', href: base + 'leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' }),
+        add('script', { src: base + 'leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=' })
+      ]);
+      if (window.L) return;
+    } catch (e) { }
+  }
+  throw new Error('Map library did not load');
+}
+function initMap() {
+  const el = $('windMap'); el.innerHTML = '';
+  MAP = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5, minZoom: 7, maxZoom: 13 });
+  MAP.fitBounds([[28.86, -95.44], [29.76, -94.58]]);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(MAP);
+  MAP.createPane('spots').style.zIndex = 640;
+  MAP.createPane('live').style.zIndex = 660;
+  arrows = GRID.map((p, k) => L.marker(p, { keyboard: false, icon: L.divIcon({ className: 'wa', html: `<svg width="28" height="28" viewBox="-14 -14 28 28"><path d="${ARW}"/></svg>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).on('click', () => arrowPop(k)).addTo(MAP));
+  for (const id of Object.keys(MET)) stnMk[id] = L.marker(MET[id], { keyboard: false, pane: 'live', icon: L.divIcon({ className: 'sa', html: '', iconSize: [30, 46], iconAnchor: [15, 15] }) }).on('click', () => stnPop(id));
+  for (const p of SPOTS) spotMk[p.id] = L.circleMarker([p.lat, p.lon], { pane: 'spots', radius: 5.5, weight: 2, color: '#fff', fillOpacity: 1 }).bindTooltip(esc(p.name), { direction: 'top', offset: [0, -6], className: 'spt' }).on('click', () => pickSpot(p.id)).addTo(MAP);
+}
+function pickSpot(id) { prefs.spot = id; sel.value = id; store.set('fc_prefs', prefs); load(); }
+function nowIdx() { const n = Date.now(); let i = 0; while (i + 1 < mapData.t.length && mapData.t[i + 1] <= n) i++; return i; }
+const mIdx = () => Math.min(nowIdx() + mStep, mapData.t.length - 1);
+const mLabel = () => mStep === 0 ? 'Now' : `${F.wd.format(mapData.t[mIdx()])} ${ap(F.hour.format(mapData.t[mIdx()]))}`;
+function arrowPop(k) {
+  if (!mapData) return;
+  const i = mIdx(), v = mapData.v[k][i], g = mapData.g[k][i], d = mapData.d[k][i];
+  if (v == null) return;
+  L.popup({ closeButton: false, autoPan: false, offset: [0, -4] }).setLatLng(GRID[k]).setContent(`<b>${esc(mLabel())}</b> · forecast<br>${compass(d)} ${r0(spd(v))} ${U()}, gusts ${r0(spd(g))}`).openOn(MAP);
+}
+function stnPop(id) {
+  const w = stnObs[id]; if (!w) return;
+  L.popup({ closeButton: false, autoPan: false, offset: [0, -6] }).setLatLng(MET[id]).setContent(`<b>${esc(STN[id])}</b> · live ${tm(w.t)}<br>${compass(w.d)} ${r0(spd(w.v))} ${U()}, gusts ${r0(spd(w.g))}`).openOn(MAP);
+}
+async function mapFetch(force) {
+  const c = store.get('fc_map');
+  if (c && c.t && !force && Date.now() - c.at < 30 * MIN) return c;
+  try {
+    const q = new URLSearchParams({ latitude: GRID.map(p => p[0]).join(','), longitude: GRID.map(p => p[1]).join(','), hourly: 'wind_speed_10m,wind_direction_10m,wind_gusts_10m', wind_speed_unit: 'mph', timezone: TZ, timeformat: 'unixtime', forecast_days: 3 });
+    const j = await getJSON('https://api.open-meteo.com/v1/forecast?' + q, 30000), a = Array.isArray(j) ? j : [j];
+    if (a.length !== GRID.length) throw new Error('Unexpected grid size');
+    const m = { at: Date.now(), t: a[0].hourly.time.map(x => x * 1000), v: a.map(o => o.hourly.wind_speed_10m), d: a.map(o => o.hourly.wind_direction_10m), g: a.map(o => o.hourly.wind_gusts_10m) };
+    store.set('fc_map', m);
+    return m;
+  } catch (e) { if (c && c.t) return c; throw e; }
+}
+async function stnFetch() {
+  const ids = Object.keys(MET);
+  const r = await Promise.allSettled(ids.map(id => noaa({ product: 'wind', station: id, date: 'latest' }).then(P.wind)));
+  r.forEach((x, i) => { if (x.status === 'fulfilled' && x.value.length) stnObs[ids[i]] = last(x.value); });
+}
+function drawArrows() {
+  if (!MAP || !mapData) return;
+  const i0 = nowIdx(), max = Math.max(0, Math.min(48, mapData.t.length - 1 - i0)), st = $('mStep');
+  st.max = max; if (mStep > max) mStep = max; st.value = mStep;
+  const i = i0 + mStep;
+  arrows.forEach((mk, k) => {
+    const el = mk.getElement(), p = el && el.querySelector('path'); if (!p) return;
+    const v = mapData.v[k][i], d = mapData.d[k][i];
+    if (v == null || d == null) { el.style.visibility = 'hidden'; return; }
+    el.style.visibility = '';
+    const x = spd(v);
+    p.setAttribute('transform', `rotate(${((d + 180) % 360).toFixed(0)}) scale(${(0.72 + Math.min(x, 30) / 30 * 0.55).toFixed(2)})`);
+    p.setAttribute('fill', wcol(x));
+  });
+  $('mTime').textContent = mLabel();
+  const live = mStep === 0;
+  for (const id of Object.keys(MET)) {
+    const mk = stnMk[id], w = stnObs[id];
+    if (live && w && Date.now() - w.t < 2 * H) {
+      mk.setIcon(L.divIcon({ className: 'sa', html: `<svg width="30" height="30" viewBox="-15 -15 30 30"><path d="${ARW}" transform="rotate(${((w.d + 180) % 360).toFixed(0)}) scale(1.1)"/></svg><b>${r0(spd(w.v))}</b>`, iconSize: [30, 46], iconAnchor: [15, 15] }));
+      if (!MAP.hasLayer(mk)) mk.addTo(MAP);
+    } else if (MAP.hasLayer(mk)) MAP.removeLayer(mk);
+  }
+  $('mapSrc').textContent = live ? `now · ${U()} · forecast grid and live NOAA stations` : `forecast · ${U()} · ${mStep} h ahead`;
+}
+function renderMap() {
+  $('mLeg').innerHTML = `<span>${U()}</span>` + WCOL.map((c, i) => `<span><i style="background:${c}"></i>${WLAB[i]}</span>`).join('');
+  if (!MAP) return;
+  const s = spot(), cs = getComputedStyle(document.documentElement), sea = cs.getPropertyValue('--sea').trim() || '#0d5c6b', buoy = cs.getPropertyValue('--buoy').trim() || '#e4521f';
+  for (const p of SPOTS) {
+    const m = spotMk[p.id], on = p.id === s.id;
+    m.setStyle({ radius: on ? 8 : 5.5, fillColor: on ? buoy : sea });
+    if (mapSel !== s.id && (on || p.id === mapSel)) m.unbindTooltip().bindTooltip(esc(p.name), { direction: 'top', offset: [0, -6], className: 'spt', permanent: on });
+  }
+  spotMk[s.id].bringToFront();
+  mapSel = s.id;
+  drawArrows();
+}
+async function mapRefresh(force) {
+  if (!MAP) return;
+  try { mapData = await mapFetch(force); } catch (e) { $('mapSrc').textContent = 'wind forecast did not load'; }
+  await stnFetch();
+  renderMap();
+}
+async function startMap() {
+  if (mapOn) return; mapOn = true;
+  try { await loadLeaflet(); } catch (e) { $('windMap').innerHTML = '<div class="map-off">The map needs an internet connection.</div>'; mapOn = false; return; }
+  initMap(); renderMap(); mapRefresh(false);
+}
+function stopPlay() { if (playT) { clearInterval(playT); playT = null; } $('mPlay').setAttribute('aria-pressed', 'false'); $('mPlay').textContent = 'Play'; }
+$('mStep').addEventListener('input', e => { mStep = +e.target.value; stopPlay(); if (MAP) MAP.closePopup(); drawArrows(); });
+$('mPlay').addEventListener('click', () => {
+  if (playT) { stopPlay(); return; }
+  if (!mapData) return;
+  if (mStep >= +$('mStep').max) mStep = 0;
+  $('mPlay').setAttribute('aria-pressed', 'true'); $('mPlay').textContent = 'Pause';
+  if (MAP) MAP.closePopup();
+  playT = setInterval(() => { mStep = mStep >= +$('mStep').max ? 0 : mStep + 1; drawArrows(); }, 650);
+});
+if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); startMap(); } }, { rootMargin: '400px' }); io.observe($('c-map')); }
+else startMap();
+
 /* ---------- controls ---------- */
 const sel = $('spot');
 sel.innerHTML = SPOTS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
@@ -878,7 +1041,7 @@ ro.observe($('tideBox'));
 const due = () => D && Date.now() - (D.tried || D.at || 0) > 10 * MIN && !busy;
 setInterval(() => { if (document.visibilityState === 'visible') { if (due()) load(true); else render(); } }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && due()) load(true); });
-window.addEventListener('online', () => load(true));
+window.addEventListener('online', () => { load(true); if (!MAP) startMap(); });
 load();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
