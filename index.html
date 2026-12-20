@@ -140,6 +140,21 @@ svg .warr{fill:var(--mut)}
   </section>
 
 <style>
+.tt{display:grid;gap:0;margin-top:10px}
+.tt .row{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:baseline}
+.tt .d{font-weight:600}
+.tt .ev{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}
+.tt .ev span{white-space:nowrap}
+.tt .ev b{font-weight:600;display:inline-block;width:1.1em;color:var(--sea)}
+.tt .ev .lo b{color:var(--mut)}
+.tt .row.today .d{color:var(--buoy)}
+</style>
+  <section class="o2" id="c-table">
+    <h2>Tide table <span class="src">7 days · feet above MLLW</span></h2>
+    <div class="tt" id="tideTable"></div>
+  </section>
+
+<style>
 .strip{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
 .sh{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;justify-content:space-between}
 .sh .sl b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:20px;font-weight:600;margin-right:8px}
@@ -222,20 +237,6 @@ html.mfull,html.mfull body{overflow:hidden}
     <p class="note" id="presNote"></p>
   </section>
 
-<style>
-.tt{display:grid;gap:0;margin-top:10px}
-.tt .row{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:baseline}
-.tt .d{font-weight:600}
-.tt .ev{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}
-.tt .ev span{white-space:nowrap}
-.tt .ev b{font-weight:600;display:inline-block;width:1.1em;color:var(--sea)}
-.tt .ev .lo b{color:var(--mut)}
-.tt .row.today .d{color:var(--buoy)}
-</style>
-  <section class="o10" id="c-table">
-    <h2>Tide table <span class="src">7 days · feet above MLLW</span></h2>
-    <div class="tt" id="tideTable"></div>
-  </section>
  </div>
 
  <div class="col">
