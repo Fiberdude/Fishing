@@ -85,11 +85,18 @@ button,select{font:inherit;color:inherit}
 </header>
 
 <style>
-.alerts{background:var(--buoy);color:#fff}
-.alerts details{padding:10px 0;border-top:1px solid rgba(255,255,255,.25)}
-.alerts details:first-child{border-top:0}
-.alerts summary{cursor:pointer;font-weight:600;font-size:16px}
-.alerts p{margin:8px 0 0;font-size:14px;white-space:pre-line;max-width:70ch}
+.alerts{--ac:#c98a12;border-bottom:1px solid var(--line)}
+.alerts .wrap{display:grid;gap:6px;padding-top:8px;padding-bottom:8px}
+.alerts details{border-left:3px solid var(--ac);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--ac) 9%,transparent);padding:7px 12px}
+.alerts details.w{--ac:var(--buoy)}
+.alerts summary{cursor:pointer;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;list-style:none;min-height:30px}
+.alerts summary::-webkit-details-marker{display:none}
+.alerts summary .un{font-weight:400;color:var(--mut)}
+.alerts summary svg{width:18px;height:18px;flex:none;fill:var(--ac)}
+.alerts summary .mo{margin-left:auto;font-weight:500;font-size:13px;color:var(--mut);white-space:nowrap}
+.alerts details[open] .mo{visibility:hidden}
+.alerts p{margin:6px 0 2px;font-size:14px;white-space:pre-line;max-width:70ch;color:var(--mut)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .alerts{--ac:#e0a83a}}
 </style>
 <div class="alerts" id="alerts" hidden></div>
 
@@ -1126,7 +1133,8 @@ function renderMarine() {
 function renderAlerts() {
   const a = (D.al || []).filter(x => !x.ends || Date.parse(x.ends) > Date.now()), el = $('alerts');
   el.hidden = !a.length;
-  el.innerHTML = a.length ? `<div class="wrap">${a.map(x => `<details><summary>${esc(x.event)}${x.ends ? ' until ' + tm(Date.parse(x.ends)) + ' ' + esc(dayName(Date.parse(x.ends)).replace('Today', 'today').replace('Tomorrow', 'tomorrow')) : ''}</summary><p>${esc(x.desc || x.headline || '')}${x.instr ? '\n\n' + esc(x.instr) : ''}</p></details>`).join('')}</div>` : '';
+  const ic = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 1.5 21h21L12 2.5zm-1 7h2v6h-2v-6zm0 8h2v2h-2v-2z"/></svg>';
+  el.innerHTML = a.length ? `<div class="wrap">${a.map(x => `<details class="${/warning/i.test(x.event) ? 'w' : ''}"><summary>${ic}<span>${esc(x.event)}${x.ends ? ' <span class="un">until ' + tm(Date.parse(x.ends)) + ' ' + esc(dayName(Date.parse(x.ends)).replace('Today', 'today').replace('Tomorrow', 'tomorrow')) + '</span>' : ''}</span><span class="mo">Details</span></summary><p>${esc(x.desc || x.headline || '')}${x.instr ? '\n\n' + esc(x.instr) : ''}</p></details>`).join('')}</div>` : '';
 }
 
 /* ---------- wind map: flowing streaks over a dark map ---------- */
@@ -1449,7 +1457,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', () => { load(true); if (!MAP) startMap(); });
 // Bump BUILD with every update. The app compares it with the copy on the server and reloads once if it changed,
 // so the phone's home-screen app picks up new versions without being force-closed.
-const BUILD = '2026-12-22-1';
+const BUILD = '2026-12-22-2';
 async function checkUpdate() {
   if (!/^https?:$/.test(location.protocol)) return;
   try {
