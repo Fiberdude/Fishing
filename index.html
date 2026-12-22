@@ -134,6 +134,7 @@ svg .warr{fill:var(--mut)}
  <div class="col">
   <section class="o2" id="c-tide">
     <h2>Tide <span class="src" id="tideSrc"></span></h2>
+    <div class="tday" id="tideDay" hidden></div>
     <div class="chart" id="tideBox"><svg id="tideSvg" role="img" aria-label="Tide chart: predicted and observed water level"></svg><div class="tip" hidden></div></div>
     <div class="key"><span><i></i>Predicted</span><span><i class="o"></i>Observed</span><span><i class="n"></i>Night</span><span><i class="nw"></i>Now</span></div>
     <p class="note" id="tideNote"></p>
@@ -141,7 +142,12 @@ svg .warr{fill:var(--mut)}
 
 <style>
 .tt{display:grid;gap:0;margin-top:10px}
-.tt .row{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:baseline}
+.tt .row{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:10px 8px;margin:0 -8px;width:calc(100% + 16px);border:0;border-top:1px solid var(--line);align-items:baseline;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:0}
+@media(hover:hover){.tt .row:hover{background:color-mix(in srgb,var(--sea) 7%,transparent)}}
+.tt .row[aria-pressed=true]{background:color-mix(in srgb,var(--sea) 14%,transparent);box-shadow:inset 3px 0 0 var(--sea)}
+.tday{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:2px 0 4px;font-size:15px}
+.tday b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:20px;font-weight:600}
+.tday button{background:none;border:0;padding:6px 0;color:var(--sea);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .tt .d{font-weight:600}
 .tt .ev{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}
 .tt .ev span{white-space:nowrap}
@@ -150,7 +156,7 @@ svg .warr{fill:var(--mut)}
 .tt .row.today .d{color:var(--buoy)}
 </style>
   <section class="o2" id="c-table">
-    <h2>Tide table <span class="src">7 days · feet above MLLW</span></h2>
+    <h2>Tide table <span class="src">7 days · ft above MLLW · tap a day to chart it</span></h2>
     <div class="tt" id="tideTable"></div>
   </section>
 
@@ -670,7 +676,7 @@ function drawChart(id, cfg) {
     const y = Y(v).toFixed(1);
     o.push(`<line class="grid" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="ax" x="${L - 5}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${cfg.fy(v)}</text>`);
   }
-  const every = (W - L - R) / ((cfg.t1 - cfg.t0) / H) * 6 >= 34 ? 6 : 12;
+  const every = cfg.every || ((W - L - R) / ((cfg.t1 - cfg.t0) / H) * 6 >= 34 ? 6 : 12);
   for (let t = Math.ceil(cfg.t0 / H) * H; t <= cfg.t1; t += H) {
     const h = lhour(t), x = X(t);
     if (h === 0) o.push(`<line class="day" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T}" y2="${Hh - B}"/>` + (x + 30 < W - R ? `<text class="ax dayl" x="${(x + 4).toFixed(1)}" y="${Hh - B - 5}">${esc(F.wd.format(t))}</text>` : ''));
@@ -813,28 +819,41 @@ function presNow() {
   return { v, d3, label, src: esc(src), model: src === 'forecast model' };
 }
 
+// Day picked in the tide table (start of that day), or null for the live view around now.
+let tideDay = null;
+function showTideDay(t) {
+  tideDay = t && dkey(t) !== dkey(Date.now()) && !(tideDay && dkey(tideDay) === dkey(t)) ? t : null;
+  renderTide(); renderTable();
+  const top = $('c-tide').getBoundingClientRect().top;
+  if (top < 0 || top > innerHeight * 0.4) $('c-tide').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
 function renderTide() {
-  const s = spot(), [t0, t1] = window2(), note = [];
+  const s = spot(), note = [];
+  if (tideDay && dkey(tideDay) < dkey(Date.now())) tideDay = null;
+  const [t0, t1] = tideDay ? [tideDay, dayStart(tideDay + 27 * H)] : window2(), pick = !!tideDay;
+  const dl = $('tideDay');
+  dl.hidden = !pick;
+  if (pick) { dl.innerHTML = `<b>${esc(F.full.format(tideDay + 12 * H))}</b><button type="button" id="tideLive">Back to now</button>`; $('tideLive').addEventListener('click', () => showTideDay(null)); }
   $('tideSrc').textContent = `NOAA ${STN[s.pred]} · ft above MLLW`;
   if (!D.pred) { $('tideSvg').innerHTML = ''; $('tideNote').innerHTML = D.fail && (D.fail.pred || D.fail.hilo) ? `<span class="err">Tide predictions did not load (${esc(D.fail.pred || D.fail.hilo)}). <a href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${s.pred}">Open NOAA tide page</a></span>` : ''; return; }
-  const obs = s.obs === s.pred ? (D.wl || []) : [];
-  const vals = D.pred.filter(p => p.t >= t0 && p.t <= t1).map(p => p.v).concat(obs.filter(p => p.t >= t0).map(p => p.v));
+  const obs = s.obs === s.pred ? (D.wl || []) : [], pc = pick ? (tideCurve() || D.pred) : D.pred;
+  const vals = pc.filter(p => p.t >= t0 && p.t <= t1).map(p => p.v).concat(obs.filter(p => p.t >= t0 && p.t <= t1).map(p => p.v));
   const [y0, y1] = niceRange(vals, 0.32, 0.8);
   const span = y1 - y0, dy = span > 4 ? 1 : span > 1.6 ? 0.5 : 0.25;
   drawChart('tide', {
-    t0, t1, y0, y1, dy, h: 230, top: 30, fy: v => (Math.round(v * 100) / 100).toString(),
+    t0, t1, y0, y1, dy, h: 230, top: 30, every: pick ? 3 : 0, fy: v => (Math.round(v * 100) / 100).toString(),
     night: nightBands(t0, t1, s.lat, s.lon),
-    series: [{ pts: D.pred.map(p => [p.t, p.v]), cls: 'pred', area: true }, { pts: obs.map(p => [p.t, p.v]), cls: 'obs' }],
+    series: [{ pts: pc.map(p => [p.t, p.v]), cls: 'pred', area: true }, { pts: obs.map(p => [p.t, p.v]), cls: 'obs' }],
     dots: [{ t: Date.now(), v: at(D.pred, Date.now()), cls: 'nowd' }].concat(obs.length && Date.now() - last(obs).t < 2 * H ? [{ t: last(obs).t, v: last(obs).v, cls: 'obsd' }] : []),
     labels: (D.hilo || []).filter(e => e.t >= t0 && e.t <= t1).map(e => ({ t: e.t, v: e.v, up: e.type === 'H', a: `${e.type === 'H' ? 'H' : 'L'} ${e.v.toFixed(1)}`, b: tms(e.t) })),
-    tip: t => { const p = at(D.pred, t), o = obs.length ? at(obs, t) : NaN; return isFinite(p) ? `<b>${esc(F.wd.format(t))} ${tm(t)}</b><br>Predicted ${p.toFixed(2)} ft${isFinite(o) ? `<br>Observed ${o.toFixed(2)} ft` : ''}` : ''; }
+    tip: t => { const p = at(pc, t), o = obs.length ? at(obs, t) : NaN; return isFinite(p) ? `<b>${esc(F.wd.format(t))} ${tm(t)}</b><br>Predicted ${p.toFixed(2)} ft${isFinite(o) ? `<br>Observed ${o.toFixed(2)} ft` : ''}` : ''; }
   });
-  const an = anomaly();
+  const an = pick ? null : anomaly();
   if (an) note.push(`Water at ${esc(STN[s.obs])} is running ${Math.abs(an.d).toFixed(1)} ft ${an.d < 0 ? 'below' : 'above'} the prediction (as of ${tm(an.t)}).`);
   if (s.obs !== s.pred) note.push(`No live gauge at ${esc(STN[s.pred])}; the observed line is left off.`);
   if (s.sub) note.push(`NOAA publishes only highs and lows for ${esc(STN[s.pred])}, so the curve between them is estimated.`);
-  const r = D.hilo && D.hilo.filter(e => dkey(e.t) === dkey(Date.now()));
-  if (r && r.length) { const hs = r.map(e => e.v); note.push(`Today's range ${(Math.max(...hs) - Math.min(...hs)).toFixed(1)} ft.`); }
+  const r = D.hilo && D.hilo.filter(e => dkey(e.t) === dkey(pick ? tideDay + 12 * H : Date.now()));
+  if (r && r.length) { const hs = r.map(e => e.v); note.push(`${pick ? 'Range that day' : "Today's range"} ${(Math.max(...hs) - Math.min(...hs)).toFixed(1)} ft.`); }
   $('tideNote').innerHTML = note.join(' ');
 }
 
@@ -1057,7 +1076,8 @@ function renderTable() {
   const now = Date.now(), tk = dkey(now), byDay = {};
   for (const e of D.hilo || []) { const k = dkey(e.t); if (k >= tk) (byDay[k] = byDay[k] || []).push(e); }
   const ks = Object.keys(byDay).sort().slice(0, 7);
-  $('tideTable').innerHTML = ks.length ? ks.map(k => `<div class="row ${k === tk ? 'today' : ''}"><div class="d">${dayName(byDay[k][0].t)}</div><div class="ev">${byDay[k].map(e => `<span class="${e.type === 'L' ? 'lo' : ''}"><b>${e.type}</b>${tm(e.t)} · ${e.v.toFixed(1)} ft</span>`).join('')}</div></div>`).join('') : '<p class="note">Tide table will show once NOAA predictions load.</p>';
+  const on = tideDay ? dkey(tideDay) : tk;
+  $('tideTable').innerHTML = ks.length ? ks.map(k => `<button type="button" class="row ${k === tk ? 'today' : ''}" data-t="${dayStart(byDay[k][0].t)}" aria-pressed="${k === on}"><span class="d">${dayName(byDay[k][0].t)}</span><span class="ev">${byDay[k].map(e => `<span class="${e.type === 'L' ? 'lo' : ''}"><b>${e.type}</b>${tm(e.t)} · ${e.v.toFixed(1)} ft</span>`).join('')}</span></button>`).join('') : '<p class="note">Tide table will show once NOAA predictions load.</p>';
 }
 
 function moonSVG(el) {
@@ -1429,7 +1449,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', () => { load(true); if (!MAP) startMap(); });
 // Bump BUILD with every update. The app compares it with the copy on the server and reloads once if it changed,
 // so the phone's home-screen app picks up new versions without being force-closed.
-const BUILD = '2026-12-20-5';
+const BUILD = '2026-12-22-1';
 async function checkUpdate() {
   if (!/^https?:$/.test(location.protocol)) return;
   try {
@@ -1447,6 +1467,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setTimeout(maybeCheck, 4000);
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastCheck > 30 * MIN) maybeCheck(); }, 60000);
 
+$('tideTable').addEventListener('click', e => { const b = e.target.closest('button.row'); if (b) showTideDay(+b.dataset.t); });
 load();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
